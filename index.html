@@ -7,11 +7,11 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <title>星控消消乐 · Planet Jam</title>
-    <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=3.1.0" />
-    <link rel="shortcut icon" type="image/png" href="./assets/apple-touch-icon.png?v=3.1.0" />
-    <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=3.1.0" />
-    <link rel="manifest" href="./manifest.webmanifest?v=3.1.0" />
-    <link rel="stylesheet" href="./styles.css?v=3.1.0" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=4.0.0" />
+    <link rel="shortcut icon" type="image/png" href="./assets/apple-touch-icon.png?v=4.0.0" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=4.0.0" />
+    <link rel="manifest" href="./manifest.webmanifest?v=4.0.0" />
+    <link rel="stylesheet" href="./styles.css?v=4.0.0" />
   </head>
   <body data-theme="easy">
     <!-- 视图一：唯一单线 S 型通天星河航线 -->
@@ -20,7 +20,7 @@
         <div class="brand-group">
           <img
             class="brand-icon"
-            src="./assets/icon-96.png?v=3.1.0"
+            src="./assets/icon-96.png?v=4.0.0"
             width="40"
             height="40"
             style="width:40px;height:40px;border-radius:11px;object-fit:cover;flex-shrink:0;"
@@ -28,7 +28,7 @@
           />
           <div class="brand-text">
             <div class="brand-title">星控消消乐</div>
-            <div class="brand-sub">Planet Jam · v3.1.0</div>
+            <div class="brand-sub">Planet Jam · v4.0.0</div>
           </div>
         </div>
         <div class="home-actions">
@@ -42,7 +42,7 @@
         </div>
       </header>
 
-      <div class="route-desc">旋转或晃动星球抓万物 · 3 个相同消除 · 合成技能反砸星球</div>
+      <div class="route-desc">4 套星域穿插玩法 · 滚筒重力分层解锁 · 空格/晃动抖散</div>
 
       <div id="route-scroll" class="route-scroll">
         <div id="route-canvas" class="route-canvas"></div>
@@ -62,7 +62,7 @@
           <button id="btn-back-home" class="back-btn" type="button" title="返回航线">← 航线</button>
           <div id="timer-text" class="timer-pill">⏱ 01:30</div>
           <div class="top-actions">
-            <button id="btn-motion" class="icon-btn" type="button" title="晃动手机体感" aria-label="晃动手机体感">
+            <button id="btn-motion" class="icon-btn" type="button" title="晃动手机 / 按空格键摇晃" aria-label="晃动手机或按空格键">
               📱
             </button>
             <button id="btn-pause" class="icon-btn" type="button" title="暂停" aria-label="暂停">
@@ -90,43 +90,22 @@
       <!-- 底部操作栏：左 3 格主动技能背包 + 右 2 个限 1 次广告道具 -->
       <footer class="bottom-dock">
         <div class="skill-pack" aria-label="技能背包">
-          <div class="dock-label">技能背包（本关合成点用，下关清零）</div>
+          <div class="dock-label">本关技能槽（随星域切换，下关清零）</div>
           <div id="skill-slots" class="skill-slots">
-            <button id="btn-skill-mountain" class="skill-slot" type="button" aria-label="砸迷雾">
-              <img
-                class="skill-icon-img"
-                src="./assets/items/mountain.png?v=3.1.0"
-                width="26"
-                height="26"
-                style="width:26px;height:26px;object-fit:contain;"
-                alt="大山"
-              />
-              <span class="skill-tag">砸迷雾</span>
-              <span id="cnt-skill-mountain" class="skill-count hidden">×0</span>
+            <button id="btn-skill-0" class="skill-slot" type="button" aria-label="技能槽1">
+              <img id="img-skill-0" class="skill-icon-img" src="./assets/items/mountain.png?v=4.0.0" width="26" height="26" style="width:26px;height:26px;object-fit:contain;" alt="技能1" />
+              <span id="lbl-skill-0" class="skill-tag">砸迷雾</span>
+              <span id="cnt-skill-0" class="skill-count hidden">×0</span>
             </button>
-            <button id="btn-skill-hourglass" class="skill-slot" type="button" aria-label="加30秒">
-              <img
-                class="skill-icon-img"
-                src="./assets/items/hourglass.png?v=3.1.0"
-                width="26"
-                height="26"
-                style="width:26px;height:26px;object-fit:contain;"
-                alt="沙漏"
-              />
-              <span class="skill-tag">+30秒</span>
-              <span id="cnt-skill-hourglass" class="skill-count hidden">×0</span>
+            <button id="btn-skill-1" class="skill-slot" type="button" aria-label="技能槽2">
+              <img id="img-skill-1" class="skill-icon-img" src="./assets/items/hourglass.png?v=4.0.0" width="26" height="26" style="width:26px;height:26px;object-fit:contain;" alt="技能2" />
+              <span id="lbl-skill-1" class="skill-tag">+30秒</span>
+              <span id="cnt-skill-1" class="skill-count hidden">×0</span>
             </button>
-            <button id="btn-skill-rocket" class="skill-slot" type="button" aria-label="消一组">
-              <img
-                class="skill-icon-img"
-                src="./assets/items/rocket.png?v=3.1.0"
-                width="26"
-                height="26"
-                style="width:26px;height:26px;object-fit:contain;"
-                alt="火箭"
-              />
-              <span class="skill-tag">消一组</span>
-              <span id="cnt-skill-rocket" class="skill-count hidden">×0</span>
+            <button id="btn-skill-2" class="skill-slot" type="button" aria-label="技能槽3">
+              <img id="img-skill-2" class="skill-icon-img" src="./assets/items/rocket.png?v=4.0.0" width="26" height="26" style="width:26px;height:26px;object-fit:contain;" alt="技能3" />
+              <span id="lbl-skill-2" class="skill-tag">消一组</span>
+              <span id="cnt-skill-2" class="skill-count hidden">×0</span>
             </button>
           </div>
         </div>
@@ -153,7 +132,7 @@
       <div class="modal-card">
         <div class="discovery-kicker">✨ 解锁 3D 天体档案 ✨</div>
         <div class="discovery-img-wrap">
-          <img id="disc-img" class="disc-planet-img" src="./assets/planets/earth.jpg?v=3.1.0" alt="新星球" />
+          <img id="disc-img" class="disc-planet-img" src="./assets/planets/earth.jpg?v=4.0.0" alt="新星球" />
         </div>
         <h2 id="disc-title" class="modal-title">地球</h2>
         <div id="disc-en" class="disc-en">Earth</div>
@@ -176,7 +155,7 @@
     <div id="win-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="win-title">
       <div class="modal-card">
         <div class="win-img-wrap">
-          <img id="win-planet-img" class="win-planet-img" src="./assets/planets/earth.jpg?v=3.1.0" alt="通关天体" />
+          <img id="win-planet-img" class="win-planet-img" src="./assets/planets/earth.jpg?v=4.0.0" alt="通关天体" />
         </div>
         <h2 id="win-title" class="modal-title">星球已清空！</h2>
         <p id="win-summary" class="modal-desc">通关耗时与最高连击</p>
@@ -202,6 +181,19 @@
       </div>
     </div>
 
+    <!-- 新玩法 / 星域解锁教学弹窗 -->
+    <div id="intro-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="intro-title">
+      <div class="modal-card intro-card">
+        <div id="intro-badge" class="discovery-kicker">✨ 新玩法解锁</div>
+        <div class="intro-icon-wrap">
+          <img id="intro-icon" class="intro-icon-img" src="./assets/items/mountain.png?v=4.0.0" width="96" height="96" style="width:96px;height:96px;object-fit:contain;" alt="新玩法" />
+        </div>
+        <h2 id="intro-title" class="modal-title">星云迷雾登场</h2>
+        <ul id="intro-bullets" class="intro-bullets"></ul>
+        <button id="btn-intro-ok" class="primary-btn" type="button">我知道了，开始挑战</button>
+      </div>
+    </div>
+
     <!-- 暂停弹窗 -->
     <div id="pause-modal" class="modal pause-modal hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
       <div class="modal-card">
@@ -216,6 +208,6 @@
       </div>
     </div>
 
-    <script type="module" src="./src/main.js?v=3.1.0"></script>
+    <script type="module" src="./src/main.js?v=4.0.0"></script>
   </body>
 </html>

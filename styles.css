@@ -723,6 +723,49 @@ body[data-theme='hard'] .diff-tab.active {
   color: #ffffff;
 }
 
+.route-tag.ice {
+  background: linear-gradient(135deg, #72e4ff, #2f8fff);
+  color: #07192d;
+}
+
+.route-tag.mystery {
+  background: linear-gradient(135deg, #c078ff, #6b48ff);
+  color: #ffffff;
+}
+
+.route-tag.chain {
+  background: linear-gradient(135deg, #ff85dc, #9f46ff);
+  color: #ffffff;
+}
+
+.intro-icon-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0 8px;
+}
+
+.intro-icon-img {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 14px rgba(100, 180, 255, 0.45));
+}
+
+.intro-bullets {
+  margin: 0 0 16px;
+  padding: 10px 14px 10px 26px;
+  text-align: left;
+  border-radius: 14px;
+  background: rgba(10, 16, 38, 0.65);
+  border: 1px solid rgba(145, 200, 255, 0.22);
+  color: var(--text-main);
+  font-size: 13px;
+  line-height: 1.55;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .booster-bar {
   flex: 0 0 auto;
   display: grid;

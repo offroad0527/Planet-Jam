@@ -1,11 +1,11 @@
 // @ts-check
 /**
- * 单线 S 型通天星河航线（星控消消乐 · Planet Jam v3.1.0）
+ * 单线 S 型通天星河航线（星控消消乐 · Planet Jam v4.0.0）
  * - 唯一单线闯关：第 1~4 关纯解压，第 5 关解锁迷雾+⛰️大山，每 10 关超难星域大关
  * - 节点直接使用高清 3D 实景天体图
  */
 
-import { PLANETS } from './planets.js?v=3.1.0';
+import { PLANETS } from './planets.js?v=4.0.0';
 
 /**
  * @typedef {{
@@ -157,7 +157,7 @@ export function renderRouteMap(scrollEl, canvasEl, opts) {
   const peak = document.createElement('div');
   peak.className = 'route-peak';
   peak.style.top = '24px';
-  peak.textContent = '✨ 通天星轨 · 每 5 关解锁新要素，每 10 关超难关';
+  peak.textContent = '✨ 迷雾(5) · 冰封(6) · 盲盒(11) · 双子锁链(20)';
   canvasEl.appendChild(peak);
 
   /** @type {HTMLElement | null} */
@@ -222,15 +222,30 @@ export function renderRouteMap(scrollEl, canvasEl, opts) {
       t.className = 'route-time';
       t.textContent = `⏱ ${formatTime(best)}`;
       wrap.appendChild(t);
+    } else if (pt.level === 20) {
+      const tag = document.createElement('span');
+      tag.className = 'route-tag chain';
+      tag.textContent = '双子锁链';
+      wrap.appendChild(tag);
     } else if (isBoss) {
       const tag = document.createElement('span');
       tag.className = 'route-tag boss';
-      tag.textContent = '超难关';
+      tag.textContent = '超难 Boss';
+      wrap.appendChild(tag);
+    } else if (pt.level === 6) {
+      const tag = document.createElement('span');
+      tag.className = 'route-tag ice';
+      tag.textContent = '冰封+火球';
+      wrap.appendChild(tag);
+    } else if (pt.level === 11) {
+      const tag = document.createElement('span');
+      tag.className = 'route-tag mystery';
+      tag.textContent = '盲盒+电磁';
       wrap.appendChild(tag);
     } else if (isFogGate) {
       const tag = document.createElement('span');
       tag.className = 'route-tag fog';
-      tag.textContent = '迷雾+大山';
+      tag.textContent = pt.level === 5 ? '迷雾+大山' : '混合挑战';
       wrap.appendChild(tag);
     } else if (isCurrent) {
       const tag = document.createElement('span');

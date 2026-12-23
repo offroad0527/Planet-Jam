@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * 零外链素材 Web Audio API 程序化音效模块（星控消消乐 · Planet Jam v3.1.0）
+ * 零外链素材 Web Audio API 程序化音效模块（星控消消乐 · Planet Jam v4.0.0）
  */
 
 const MUTE_KEY = 'planet_jam_muted';
@@ -132,6 +132,32 @@ export function playRattle() {
   for (let i = 0; i < count; i++) {
     playTone(320 + Math.random() * 140, 210, 0.045, 'triangle', 0.05, i * 0.038);
   }
+}
+
+/** 🧊 极寒冰壳碎裂声 */
+export function playIceCrack() {
+  playTone(1400, 860, 0.09, 'triangle', 0.085, 0);
+  playTone(2100, 1500, 0.08, 'sine', 0.065, 0.03);
+}
+
+/** 🔥 太阳火球融化全场冰封 */
+export function playFireball() {
+  playTone(240, 520, 0.16, 'sawtooth', 0.075, 0);
+  playTone(360, 140, 0.34, 'sine', 0.13, 0.08);
+  playTone(620, 980, 0.18, 'triangle', 0.065, 0.14);
+}
+
+/** ⚡ 电磁脉冲震开盲盒/断锁链 */
+export function playBolt() {
+  playTone(980, 1680, 0.07, 'square', 0.05, 0);
+  playTone(1240, 640, 0.12, 'triangle', 0.085, 0.055);
+  playTone(880, 1480, 0.14, 'sine', 0.07, 0.11);
+}
+
+/** ⛓️ 引力双子锁链同步抓取 */
+export function playChainGrab() {
+  playTone(620, 880, 0.07, 'triangle', 0.085, 0);
+  playTone(760, 1040, 0.09, 'triangle', 0.085, 0.045);
 }
 
 export function playWin() {
