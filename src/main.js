@@ -1,13 +1,13 @@
 // @ts-check
 /**
- * 星控消消乐（Planet Jam）v3.0.0 入口 — 旋转星球抓万物版
+ * 星控消消乐（Planet Jam）v3.1.0 入口 — 3D 立体抓万物 + 手机晃动体感版
  */
 
-import * as audio from './audio.js?v=3.0.1';
-import * as sdk from './sdk.js?v=3.0.1';
-import { PlanetJamGame } from './game.js?v=3.0.1';
-import { PLANET_MAP, PLANETS } from './planets.js?v=3.0.1';
-import { formatTime, renderRouteMap } from './mapView.js?v=3.0.1';
+import * as audio from './audio.js?v=3.1.0';
+import * as sdk from './sdk.js?v=3.1.0';
+import { PlanetJamGame } from './game.js?v=3.1.0';
+import { PLANET_MAP, PLANETS } from './planets.js?v=3.1.0';
+import { formatTime, renderRouteMap } from './mapView.js?v=3.1.0';
 
 /** @typedef {import('./planets.js').PlanetId} PlanetId */
 /** @typedef {import('./game.js').HudSnapshot} HudSnapshot */
@@ -69,12 +69,18 @@ const btnBackHome = mustEl('btn-back-home');
 const levelTitleEl = mustEl('level-title');
 const progressTextEl = mustEl('progress-text');
 const timerTextEl = mustEl('timer-text');
+const btnMotion = mustEl('btn-motion');
 const btnPause = mustEl('btn-pause');
 const btnRestart = mustEl('btn-restart');
 const btnSound = mustEl('btn-sound');
 const canvas = /** @type {HTMLCanvasElement} */ (mustEl('game-canvas'));
 
-const skillSlotsEl = mustEl('skill-slots');
+const btnSkillMountain = mustEl('btn-skill-mountain');
+const cntSkillMountain = mustEl('cnt-skill-mountain');
+const btnSkillHourglass = mustEl('btn-skill-hourglass');
+const cntSkillHourglass = mustEl('cnt-skill-hourglass');
+const btnSkillRocket = mustEl('btn-skill-rocket');
+const cntSkillRocket = mustEl('cnt-skill-rocket');
 const btnShake = /** @type {HTMLButtonElement} */ (mustEl('btn-shake'));
 const tagShake = mustEl('tag-shake');
 const btnUndo = /** @type {HTMLButtonElement} */ (mustEl('btn-undo'));
@@ -115,16 +121,14 @@ const btnPauseResume = mustEl('btn-pause-resume');
 const btnPauseRestart = mustEl('btn-pause-restart');
 const btnPauseHome = mustEl('btn-pause-home');
 
-const SKILL_META = {
-  mountain: { emoji: '⛰️', label: '砸迷雾' },
-  hourglass: { emoji: '⏳', label: '+30秒' },
-  rocket: { emoji: '🚀', label: '消一组' },
-};
-
 const save = loadSave();
 /** @type {PlanetId | null} */
 let pendingDiscovery = null;
-let lastSkillKey = '';
+/** @type {'idle' | 'active' | 'denied' | 'unsupported'} */
+let motionState = 'idle';
+let lastShakeEmit = 0;
+/** @type {{ x: number; y: number; z: number } | null} */
+let lastAcc = null;
 
 /** @type {number | null} */
 let toastTimer = null;
@@ -172,28 +176,121 @@ function hideModals() {
   pauseModal.classList.add('hidden');
 }
 
-/** @param {HudSnapshot['skills']} skills */
-function renderSkillSlots(skills) {
-  const key = skills.join(',');
-  if (key === lastSkillKey) return;
-  lastSkillKey = key;
-  skillSlotsEl.innerHTML = '';
-  for (let i = 0; i < 3; i++) {
-    const sk = skills[i];
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    if (sk) {
-      const m = SKILL_META[sk];
-      btn.className = 'skill-slot ready';
-      btn.innerHTML = `<span class="skill-emoji">${m.emoji}</span><span class="skill-tag">${m.label}</span>`;
-      btn.addEventListener('click', () => game.useSkill(i));
-    } else {
-      btn.className = 'skill-slot';
-      btn.disabled = true;
-      btn.innerHTML = `<span class="skill-tag">空槽</span>`;
-    }
-    skillSlotsEl.appendChild(btn);
+/**
+ * 更新 3 个固定技能槽的数量角标与高亮态（每关重置为 0，杜绝幽灵按钮）
+ * @param {HudSnapshot['skillCounts']} counts
+ */
+function updateSkillButtons(counts) {
+  const entries = /** @type {Array<[HTMLElement, HTMLElement, number]>} */ ([
+    [btnSkillMountain, cntSkillMountain, counts?.mountain ?? 0],
+    [btnSkillHourglass, cntSkillHourglass, counts?.hourglass ?? 0],
+    [btnSkillRocket, cntSkillRocket, counts?.rocket ?? 0],
+  ]);
+  for (const [btn, badge, cnt] of entries) {
+    btn.classList.toggle('ready', cnt > 0);
+    badge.textContent = `×${cnt}`;
+    badge.classList.toggle('hidden', cnt <= 0);
   }
+}
+
+/** @param {DeviceMotionEvent} e */
+function handleDeviceMotion(e) {
+  if (!game.active || game.paused || game.status !== 'playing') return;
+  let ax = 0;
+  let ay = 0;
+  let mag = 0;
+
+  const lin = e.acceleration;
+  if (lin && typeof lin.x === 'number' && typeof lin.y === 'number') {
+    const lx = lin.x || 0;
+    const ly = lin.y || 0;
+    const lz = lin.z || 0;
+    const lm = Math.hypot(lx, ly, lz);
+    if (lm > 0.1) {
+      ax = lx;
+      ay = ly;
+      mag = lm;
+    }
+  }
+
+  if (mag === 0) {
+    const grav = e.accelerationIncludingGravity;
+    if (!grav || typeof grav.x !== 'number' || typeof grav.y !== 'number') return;
+    const gx = grav.x || 0;
+    const gy = grav.y || 0;
+    const gz = grav.z || 0;
+    if (lastAcc) {
+      ax = gx - lastAcc.x;
+      ay = gy - lastAcc.y;
+      mag = Math.hypot(ax, ay, gz - lastAcc.z);
+    }
+    lastAcc = { x: gx, y: gy, z: gz };
+  }
+
+  const now = performance.now();
+  if (mag > 2.4 && now - lastShakeEmit > 95) {
+    lastShakeEmit = now;
+    game.applyPhoneShake(ax, -ay, Math.min(2.2, mag / 5.8));
+  }
+}
+
+/** @param {boolean} manualTap */
+async function requestMotionPermission(manualTap = false) {
+  const triggerManualJiggle = () => {
+    game.applyPhoneShake((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, 1.0);
+  };
+
+  if (motionState === 'active') {
+    if (manualTap) {
+      triggerManualJiggle();
+      showToast('📱 体感已开启：晃动手机就能摇动物品！');
+    }
+    return true;
+  }
+
+  if (typeof window.DeviceMotionEvent === 'undefined') {
+    motionState = 'unsupported';
+    if (manualTap) {
+      triggerManualJiggle();
+      showToast('已手动晃动星球！（手机端支持摇晃体感）');
+    }
+    return false;
+  }
+
+  const DM = /** @type {any} */ (window.DeviceMotionEvent);
+  if (typeof DM.requestPermission === 'function') {
+    try {
+      const res = await DM.requestPermission();
+      if (res === 'granted') {
+        window.addEventListener('devicemotion', handleDeviceMotion);
+        motionState = 'active';
+        btnMotion.classList.add('active');
+        if (manualTap) showToast('📱 手机摇晃体感已开启！晃动手机试试吧');
+        return true;
+      }
+      motionState = 'denied';
+      if (manualTap) {
+        triggerManualJiggle();
+        showToast('未开启体感权限，点此按钮也可手动晃动');
+      }
+      return false;
+    } catch {
+      if (manualTap) {
+        triggerManualJiggle();
+        showToast('当前环境未授体感权限，已手动晃动星球');
+      }
+      return false;
+    }
+  }
+
+  window.addEventListener('devicemotion', handleDeviceMotion);
+  motionState = 'active';
+  btnMotion.classList.add('active');
+  if (manualTap) {
+    triggerManualJiggle();
+    showToast('📱 晃动手机即可让星球物品动起来！');
+  }
+  return true;
 }
 
 /** @param {PlanetId} planetId */
@@ -243,11 +340,11 @@ function openCodex() {
 function updateHud(hud) {
   const pDef = PLANET_MAP[hud.targetPlanetId];
   levelTitleEl.textContent = `${hud.isBoss ? '👑 ' : ''}第 ${hud.level} 关 · ${pDef?.name ?? ''}`;
-  progressTextEl.textContent = `剩 ${hud.aliveItems}`;
+  progressTextEl.textContent = `剩 ${hud.aliveItems} 件`;
   timerTextEl.textContent = `⏱ ${formatTime(hud.timeLeft)}`;
   timerTextEl.classList.toggle('urgent', hud.timeLeft <= 20 && hud.status === 'playing');
 
-  renderSkillSlots(hud.skills);
+  updateSkillButtons(hud.skillCounts);
 
   const b = hud.boosterUsed;
   btnShake.disabled = b.shake;
@@ -327,7 +424,9 @@ function showHome() {
 /** @param {number} level */
 function startLevel(level) {
   audio.playTap();
-  lastSkillKey = '';
+  if (motionState === 'idle') {
+    requestMotionPermission(false);
+  }
   hideModals();
   homeView.classList.add('hidden');
   playView.classList.remove('hidden');
@@ -360,6 +459,10 @@ btnSound.addEventListener('click', () => {
   audio.toggleMute();
   updateSoundIcons();
 });
+btnMotion.addEventListener('click', () => {
+  audio.playTap();
+  requestMotionPermission(true);
+});
 btnPause.addEventListener('click', () => {
   if (game.status !== 'playing') return;
   audio.playTap();
@@ -377,6 +480,10 @@ btnPauseHome.addEventListener('click', () => {
   showHome();
 });
 btnRestart.addEventListener('click', () => startLevel(game.level));
+
+btnSkillMountain.addEventListener('click', () => game.useSkill('mountain'));
+btnSkillHourglass.addEventListener('click', () => game.useSkill('hourglass'));
+btnSkillRocket.addEventListener('click', () => game.useSkill('rocket'));
 
 btnShake.addEventListener('click', () => game.useShake());
 btnUndo.addEventListener('click', () => game.useUndo());

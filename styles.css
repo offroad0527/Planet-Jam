@@ -432,18 +432,40 @@ body[data-theme='hard'] .diff-tab.active {
   background: var(--panel);
   border: 1px solid var(--panel-border);
   border-radius: 14px;
-  padding: 6px 8px;
+  padding: 6px 8px 5px;
   backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .top-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+}
+
+.top-row-main {
+  min-width: 0;
+}
+
+.top-row-sub {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  line-height: 1.1;
+  min-width: 0;
+}
+
+.sub-dot {
+  color: rgba(180, 210, 255, 0.45);
+  font-size: 12px;
 }
 
 .back-btn {
+  flex: 0 0 auto;
   height: 32px;
   padding: 0 10px;
   border-radius: 10px;
@@ -456,52 +478,64 @@ body[data-theme='hard'] .diff-tab.active {
   white-space: nowrap;
 }
 
-.level-info {
-  display: flex;
+.timer-pill {
+  flex: 0 0 auto;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(92, 212, 255, 0.46);
+  background: linear-gradient(135deg, rgba(16, 40, 82, 0.92), rgba(26, 28, 72, 0.92));
+  color: #e4f6ff;
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
-  overflow: hidden;
+  justify-content: center;
+  white-space: nowrap;
+  box-shadow: 0 0 12px rgba(88, 201, 255, 0.24);
 }
 
 .level-title {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 800;
+  color: var(--text-main);
   white-space: nowrap;
 }
 
-.progress-text,
-.timer-text {
+.progress-text {
   font-size: 12px;
   font-weight: 700;
   color: var(--text-muted);
   white-space: nowrap;
 }
 
-.timer-text {
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-}
-
 .top-actions {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .icon-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.08);
   color: var(--text-main);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1;
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: transform 0.12s ease;
+  transition: transform 0.12s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.icon-btn.active {
+  border-color: rgba(88, 218, 255, 0.85);
+  background: rgba(34, 118, 186, 0.45);
+  box-shadow: 0 0 10px rgba(88, 218, 255, 0.45);
 }
 
 .icon-btn:active {
@@ -524,8 +558,11 @@ body[data-theme='hard'] .diff-tab.active {
   touch-action: none;
 }
 
-.timer-text.urgent {
-  color: #ff6b81;
+.timer-pill.urgent {
+  color: #fff0f2;
+  border-color: rgba(255, 107, 129, 0.9);
+  background: linear-gradient(135deg, rgba(168, 32, 58, 0.92), rgba(96, 18, 48, 0.95));
+  box-shadow: 0 0 14px rgba(255, 86, 118, 0.52);
   animation: pulseTimer 0.7s ease-in-out infinite;
 }
 
@@ -568,11 +605,12 @@ body[data-theme='hard'] .diff-tab.active {
 }
 
 .skill-slot {
-  height: 44px;
+  position: relative;
+  height: 48px;
   border-radius: 10px;
-  border: 1px dashed rgba(255, 255, 255, 0.16);
-  background: rgba(8, 12, 30, 0.55);
-  color: rgba(200, 214, 255, 0.35);
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  background: rgba(8, 12, 30, 0.58);
+  color: rgba(210, 224, 255, 0.72);
   font-size: 11px;
   font-weight: 700;
   display: flex;
@@ -580,30 +618,55 @@ body[data-theme='hard'] .diff-tab.active {
   align-items: center;
   justify-content: center;
   gap: 1px;
-  padding: 0;
-  cursor: default;
+  padding: 2px 0;
+  opacity: 0.52;
+  cursor: pointer;
+  transition: opacity 0.18s ease, transform 0.12s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .skill-slot.ready {
+  opacity: 1;
   border: 1.5px solid #ffe066;
   background: linear-gradient(180deg, rgba(120, 88, 22, 0.85), rgba(46, 36, 16, 0.92));
   color: #fff6cf;
   box-shadow: 0 0 12px rgba(255, 218, 92, 0.38);
-  cursor: pointer;
 }
 
-.skill-slot.ready:active {
+.skill-slot:active {
   transform: scale(0.92);
 }
 
-.skill-emoji {
-  font-size: 18px;
-  line-height: 1;
+.skill-icon-img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
 }
 
 .skill-tag {
   font-size: 9px;
-  line-height: 1.1;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.skill-count {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff5e7e, #ff9a3c);
+  border: 1px solid rgba(255, 240, 210, 0.85);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 16px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
 }
 
 .ad-tools {

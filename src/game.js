@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * 星控消消乐（Planet Jam）v3.0.0 核心引擎 — 旋转星球抓万物版
+ * 星控消消乐（Planet Jam）v3.1.0 核心引擎 — 3D 立体抓万物 + 手机晃动体感版
  * 借鉴《抓大鹅》/ Match Factory 核心乐趣 + 原创「旋转 3D 实景星球 + 合成物品化主动技能反砸星球」：
  * - 上方超大旋转 3D 实景星球（地球/火星/土星…），表面分层叠放精致立体生态物品
  * - 下方经典 7 格抓取合成槽（同类自动归拢，3 个相同合体消除）
@@ -11,11 +11,11 @@
  * - 广告功能每关每项严格限用 1 次（摇散 / 撤回 / 槽满退回3件 / 超时加时30s）
  */
 
-import * as audio from './audio.js?v=3.0.1';
-import * as sdk from './sdk.js?v=3.0.1';
-import { ITEM_MAP, PLANET_MAP } from './planets.js?v=3.0.1';
-import { generateLevel } from './levelGen.js?v=3.0.1';
-import { getItemSprite } from './itemSprites.js?v=3.0.1';
+import * as audio from './audio.js?v=3.1.0';
+import * as sdk from './sdk.js?v=3.1.0';
+import { ITEMS, ITEM_MAP, PLANET_MAP } from './planets.js?v=3.1.0';
+import { generateLevel } from './levelGen.js?v=3.1.0';
+import { getItemSprite } from './itemSprites.js?v=3.1.0';
 
 /**
  * @typedef {import('./planets.js').PlanetId} PlanetId
@@ -69,7 +69,7 @@ import { getItemSprite } from './itemSprites.js?v=3.0.1';
  *   elapsedSeconds: number;
  *   combo: number;
  *   maxCombo: number;
- *   skills: SkillKind[];
+ *   skillCounts: Record<SkillKind, number>;
  *   canUndo: boolean;
  *   status: 'playing' | 'won' | 'fail_full' | 'fail_time';
  *   boosterUsed: BoosterUsed;
@@ -84,7 +84,6 @@ import { getItemSprite } from './itemSprites.js?v=3.0.1';
  */
 
 const TRAY_CAPACITY = 7;
-const MAX_SKILLS = 3;
 
 /** @param {number} t */
 function easeOutCubic(t) {
@@ -141,8 +140,8 @@ export class PlanetJamGame {
     this.fogs = [];
     /** @type {Array<{ uid: number; itemId: ItemId }>} */
     this.tray = [];
-    /** @type {SkillKind[]} */
-    this.skills = [];
+    /** @type {Record<SkillKind, number>} */
+    this.skillCounts = { mountain: 0, hourglass: 0, rocket: 0 };
 
     /** @type {Flight[]} */
     this.flights = [];
@@ -157,6 +156,9 @@ export class PlanetJamGame {
 
     /** @type {Map<string, HTMLImageElement>} */
     this.imgCache = new Map();
+    /** @type {Map<ItemId, HTMLImageElement>} */
+    this.itemImgCache = new Map();
+    for (const it of ITEMS) this.getItemImg(it.id);
 
     // 旋转与轻拨交互
     this.angle = 0;
@@ -183,6 +185,7 @@ export class PlanetJamGame {
     this.comboDecay = 0;
     this.shakeMag = 0;
     this.shakeFxTimer = 0;
+    this.rattleCooldown = 0;
     this.fireworkTimer = 0;
     this.matchCheckTimer = 0;
 
@@ -210,8 +213,19 @@ export class PlanetJamGame {
     let img = this.imgCache.get(pid);
     if (!img) {
       img = new Image();
-      img.src = PLANET_MAP[pid]?.image ?? './assets/planets/earth.jpg?v=3.0.1';
+      img.src = PLANET_MAP[pid]?.image ?? './assets/planets/earth.jpg?v=3.1.0';
       this.imgCache.set(pid, img);
+    }
+    return img;
+  }
+
+  /** @param {ItemId} itemId */
+  getItemImg(itemId) {
+    let img = this.itemImgCache.get(itemId);
+    if (!img) {
+      img = new Image();
+      img.src = ITEM_MAP[itemId]?.image ?? `./assets/items/${itemId}.png?v=3.1.0`;
+      this.itemImgCache.set(itemId, img);
     }
     return img;
   }
@@ -354,7 +368,7 @@ export class PlanetJamGame {
     this.getPlanetImg(gen.config.targetPlanetId);
 
     this.tray = [];
-    this.skills = [];
+    this.skillCounts = { mountain: 0, hourglass: 0, rocket: 0 };
     this.flights = [];
     this.particles = [];
     this.shockwaves = [];
@@ -378,6 +392,7 @@ export class PlanetJamGame {
     this.comboDecay = 0;
     this.shakeMag = 0;
     this.shakeFxTimer = 0;
+    this.rattleCooldown = 0;
     this.fireworkTimer = 0;
     this.matchCheckTimer = 0;
     this.boosterUsed = { shake: false, undo: false, reviveTray: false, reviveTime: false };
@@ -406,7 +421,7 @@ export class PlanetJamGame {
       elapsedSeconds: Math.floor(this.elapsedSeconds),
       combo: this.combo,
       maxCombo: this.maxCombo,
-      skills: this.skills.slice(),
+      skillCounts: { ...this.skillCounts },
       canUndo: this.tray.length > 0 && this.flights.length === 0 && !this.boosterUsed.undo && this.status === 'playing',
       status: this.status,
       boosterUsed: { ...this.boosterUsed },
@@ -622,12 +637,8 @@ export class PlanetJamGame {
       });
 
       if (def.skill) {
-        if (this.skills.length < MAX_SKILLS) {
-          this.skills.push(def.skill);
-          this.callbacks.onBanner?.(`✨ 已合成 ${def.emoji}${def.name} 技能卡！点击底部技能栏随时释放`);
-        } else {
-          this.executeSkill(def.skill);
-        }
+        this.skillCounts[def.skill] = (this.skillCounts[def.skill] || 0) + 1;
+        this.callbacks.onBanner?.(`✨ 已合成 ${def.name}（×${this.skillCounts[def.skill]}）！点下方技能栏随时释放`);
       }
 
       matchedAny = true;
@@ -675,13 +686,19 @@ export class PlanetJamGame {
   }
 
   /**
-   * 玩家主动点击底部技能槽释放技能
-   * @param {number} idx
+   * 玩家主动点击底部固定技能槽释放技能（计数减 1，可无限叠加）
+   * @param {SkillKind} kind
    */
-  useSkill(idx) {
-    if (this.status !== 'playing' || idx < 0 || idx >= this.skills.length) return;
-    const [skill] = this.skills.splice(idx, 1);
-    this.executeSkill(skill);
+  useSkill(kind) {
+    if (this.status !== 'playing' || this.paused || this.busyAd) return;
+    const count = this.skillCounts[kind] || 0;
+    if (count <= 0) {
+      audio.playBlocked();
+      this.callbacks.onToast?.(`先在星球上集齐 3 个${ITEM_MAP[kind].name}即可合成！`);
+      return;
+    }
+    this.skillCounts[kind] = count - 1;
+    this.executeSkill(kind);
     this.emitHud();
   }
 
@@ -786,6 +803,9 @@ export class PlanetJamGame {
       const r = Math.min(maxR, Math.max(0.14, Math.sqrt(((i % layerSize) + 0.65) / layerSize) * maxR * spread));
       it.lx = Math.cos(a) * r;
       it.ly = Math.sin(a) * r;
+      it.vx = 0;
+      it.vy = 0;
+      it.vRot = 0;
       it.layer = layer;
       it.rot = (Math.random() - 0.5) * 0.45;
     });
@@ -888,6 +908,126 @@ export class PlanetJamGame {
     return true;
   }
 
+  /**
+   * 响应手机加速度计晃动体感（《抓大鹅》同款：让星球表面物品物理翻滚松动）
+   * @param {number} ax 屏幕 X 方向加速度
+   * @param {number} ay 屏幕 Y 方向加速度
+   * @param {number} [strength]
+   */
+  applyPhoneShake(ax, ay, strength = 1) {
+    if (!this.active || this.paused || this.status !== 'playing' || this.busyAd) return;
+    const mag = Math.min(2.2, Math.max(0.4, strength));
+    const cos = Math.cos(-this.angle);
+    const sin = Math.sin(-this.angle);
+    const localAx = ax * cos - ay * sin;
+    const localAy = ax * sin + ay * cos;
+
+    const alive = this.items.filter((it) => it.alive);
+    if (alive.length === 0) return;
+
+    let maxLayer = 0;
+    for (const it of alive) {
+      if (it.layer > maxLayer) maxLayer = it.layer;
+    }
+
+    for (const it of alive) {
+      const lf = 0.72 + it.layer * 0.28;
+      it.vx += (localAx * 0.36 + (Math.random() - 0.5) * 0.75) * mag * lf;
+      it.vy += (localAy * 0.36 + (Math.random() - 0.5) * 0.75) * mag * lf;
+      it.vRot += (Math.random() - 0.5) * 4.5 * mag;
+    }
+
+    // 用力晃动时，轻轻顶起 1~2 个压在底层的物品，让压盖关系真实松动
+    if (mag >= 1.35 && maxLayer > 0) {
+      const bottom = alive.filter((it) => it.layer === 0);
+      const liftCount = Math.min(2, bottom.length);
+      for (let i = 0; i < liftCount; i++) {
+        const pick = bottom[Math.floor(Math.random() * bottom.length)];
+        if (pick) pick.layer = Math.min(maxLayer + 1, pick.layer + 1);
+      }
+    }
+
+    this.shakeMag = Math.max(this.shakeMag, Math.min(4.5, mag * 2.2));
+    if (this.rattleCooldown <= 0) {
+      audio.playRattle();
+      this.rattleCooldown = 0.3;
+    }
+  }
+
+  /**
+   * 轻量 2D 物理步进：阻尼滑动 + 星球边缘反弹 + 相邻层柔和碰撞推挤
+   * @param {number} dt
+   */
+  updateItemPhysics(dt) {
+    this.rattleCooldown = Math.max(0, this.rattleCooldown - dt);
+    const alive = this.items.filter((it) => it.alive);
+    let moving = false;
+    for (const it of alive) {
+      if (Math.hypot(it.vx, it.vy) > 0.015 || Math.abs(it.vRot) > 0.05) {
+        moving = true;
+        break;
+      }
+    }
+    if (!moving) return;
+
+    const damp = Math.pow(0.035, dt);
+    const maxR = 0.81;
+    for (const it of alive) {
+      it.lx += it.vx * dt;
+      it.ly += it.vy * dt;
+      it.rot += it.vRot * dt;
+      it.vx *= damp;
+      it.vy *= damp;
+      it.vRot *= damp;
+      if (Math.hypot(it.vx, it.vy) < 0.01) {
+        it.vx = 0;
+        it.vy = 0;
+      }
+      if (Math.abs(it.vRot) < 0.03) {
+        it.vRot = 0;
+      }
+      const dist = Math.hypot(it.lx, it.ly);
+      if (dist > maxR) {
+        const nx = it.lx / dist;
+        const ny = it.ly / dist;
+        it.lx = nx * maxR;
+        it.ly = ny * maxR;
+        const dot = it.vx * nx + it.vy * ny;
+        if (dot > 0) {
+          it.vx -= 1.45 * dot * nx;
+          it.vy -= 1.45 * dot * ny;
+        }
+      }
+    }
+
+    const minSep = 0.21;
+    for (let i = 0; i < alive.length; i++) {
+      const a = alive[i];
+      for (let j = i + 1; j < alive.length; j++) {
+        const b = alive[j];
+        if (Math.abs(a.layer - b.layer) > 1) continue;
+        const dx = b.lx - a.lx;
+        const dy = b.ly - a.ly;
+        const d = Math.hypot(dx, dy);
+        if (d > 0.0001 && d < minSep) {
+          const push = (minSep - d) * 0.22;
+          const nx = dx / d;
+          const ny = dy / d;
+          a.lx -= nx * push;
+          a.ly -= ny * push;
+          b.lx += nx * push;
+          b.ly += ny * push;
+          const dvx = (b.vx - a.vx) * 0.12;
+          const dvy = (b.vy - a.vy) * 0.12;
+          a.vx += dvx;
+          a.vy += dvy;
+          b.vx -= dvx;
+          b.vy -= dvy;
+        }
+      }
+    }
+  }
+
   /** @param {number} x @param {number} y @param {string} color @param {number} count @param {number} speed */
   spawnBurst(x, y, color, count, speed) {
     for (let i = 0; i < count; i++) {
@@ -945,7 +1085,7 @@ export class PlanetJamGame {
             const a = Math.random() * Math.PI * 2;
             inactive.lx = Math.cos(a) * 0.36;
             inactive.ly = Math.sin(a) * 0.36;
-            this.callbacks.onBanner?.('🌫️ 边缘又飘来了一团星云迷雾！');
+            this.callbacks.onBanner?.('✨ 边缘又飘来了一团星云迷雾！');
           }
           this.fogRespawnTimer = this.config.fogRespawnSec;
         }
@@ -971,6 +1111,8 @@ export class PlanetJamGame {
     for (const it of this.items) {
       if (it.shakeTime > 0) it.shakeTime = Math.max(0, it.shakeTime - dt);
     }
+
+    this.updateItemPhysics(dt);
 
     // 3. 飞行动画
     for (let i = this.flights.length - 1; i >= 0; i--) {
@@ -1068,7 +1210,7 @@ export class PlanetJamGame {
   }
 
   /**
-   * 绘制精致 2.5D 立体手绘矢量小物件（零 Emoji 字体依赖，iOS 100% 可见！）
+   * 绘制 3D 立体手办小物件（透明 PNG 优先，未加载时回退矢量缓存；技能物自带呼吸金光）
    * @param {CanvasRenderingContext2D} ctx
    * @param {ItemId} itemId
    * @param {number} cx
@@ -1078,19 +1220,38 @@ export class PlanetJamGame {
    * @param {boolean} dimmed
    */
   drawItemToken(ctx, itemId, cx, cy, r, rot, dimmed) {
-    const sprite = getItemSprite(itemId);
-    const sz = r * 2.45;
+    const img = this.getItemImg(itemId);
+    const hasImg = img.complete && img.naturalWidth > 0;
+    const isSkill = Boolean(ITEM_MAP[itemId]?.skill);
+    const sz = hasImg ? r * 2.65 : r * 2.45;
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.rotate(rot);
-    if (dimmed) {
-      ctx.globalAlpha = 0.48;
-      ctx.fillStyle = 'rgba(6, 10, 26, 0.35)';
+
+    if (!dimmed && isSkill) {
+      const pulse = 0.72 + 0.28 * Math.sin(this.time * 4.5 + cx * 0.04);
+      const glow = ctx.createRadialGradient(0, 0, r * 0.32, 0, 0, r * 1.48);
+      glow.addColorStop(0, `rgba(255, 224, 112, ${(0.52 * pulse).toFixed(3)})`);
+      glow.addColorStop(1, 'rgba(255, 210, 80, 0)');
+      ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+      ctx.arc(0, 0, r * 1.48, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.drawImage(sprite, -sz / 2, -sz / 2, sz, sz);
+
+    // 柔和接触阴影增强“物品真实落在星球表面”的立体景深
+    ctx.fillStyle = dimmed ? 'rgba(0, 0, 0, 0.2)' : 'rgba(0, 0, 0, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(2.5, 4.5, r * 0.88, r * 0.62, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.rotate(rot);
+    if (dimmed) ctx.globalAlpha = 0.48;
+    if (hasImg) {
+      ctx.drawImage(img, -sz / 2, -sz / 2, sz, sz);
+    } else {
+      const sprite = getItemSprite(itemId);
+      ctx.drawImage(sprite, -sz / 2, -sz / 2, sz, sz);
+    }
     ctx.restore();
   }
 
@@ -1153,25 +1314,53 @@ export class PlanetJamGame {
       this.drawItemToken(ctx, it.itemId, pos.x + shakeX, pos.y, layout.itemR * it.scale, it.rot, covered);
     }
 
-    // 4. 漂移星云迷雾（第 5 关起）
+    // 4. 漂移星云迷雾（第 5 关起，纯多层柔和云雾，零 Emoji 避免 iOS 白框豆腐块）
     for (const fog of this.fogs) {
       if (!fog.active) continue;
       const fp = this.getFogWorldPos(fog);
       ctx.save();
-      const g = ctx.createRadialGradient(fp.x, fp.y, fp.r * 0.12, fp.x, fp.y, fp.r);
-      g.addColorStop(0, 'rgba(182, 138, 255, 0.92)');
-      g.addColorStop(0.58, 'rgba(98, 66, 178, 0.84)');
-      g.addColorStop(1, 'rgba(54, 34, 118, 0)');
-      ctx.fillStyle = g;
+      const baseG = ctx.createRadialGradient(fp.x, fp.y, fp.r * 0.08, fp.x, fp.y, fp.r);
+      baseG.addColorStop(0, 'rgba(176, 128, 255, 0.9)');
+      baseG.addColorStop(0.55, 'rgba(92, 56, 168, 0.82)');
+      baseG.addColorStop(1, 'rgba(44, 24, 96, 0)');
+      ctx.fillStyle = baseG;
       ctx.beginPath();
       ctx.arc(fp.x, fp.y, fp.r, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = 'rgba(255, 244, 255, 0.9)';
-      ctx.font = '700 13px system-ui, -apple-system, sans-serif';
+      for (let k = 0; k < 4; k++) {
+        const a = this.time * (0.45 + k * 0.12) + fog.driftPhase + (k * Math.PI) / 2;
+        const ox = fp.x + Math.cos(a) * fp.r * 0.28;
+        const oy = fp.y + Math.sin(a * 1.15) * fp.r * 0.24;
+        const pr = fp.r * (0.44 + (k % 2) * 0.1);
+        const pg = ctx.createRadialGradient(ox, oy, pr * 0.08, ox, oy, pr);
+        pg.addColorStop(0, k % 2 === 0 ? 'rgba(218, 178, 255, 0.56)' : 'rgba(130, 88, 232, 0.52)');
+        pg.addColorStop(1, 'rgba(62, 34, 132, 0)');
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.arc(ox, oy, pr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (let s = 0; s < 5; s++) {
+        const sa = fog.driftPhase + s * 1.256 + this.time * 0.3;
+        const sd = fp.r * (0.22 + (s % 3) * 0.18);
+        const sx = fp.x + Math.cos(sa) * sd;
+        const sy = fp.y + Math.sin(sa) * sd;
+        const twinkle = 0.4 + 0.6 * Math.sin(this.time * 3.8 + s * 2.1);
+        ctx.fillStyle = `rgba(248, 236, 255, ${twinkle.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 1.4 + (s % 2) * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = 'rgba(245, 234, 255, 0.85)';
+      ctx.font = '700 12px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('🌫️ 迷雾', fp.x, fp.y);
+      ctx.shadowColor = 'rgba(24, 10, 56, 0.8)';
+      ctx.shadowBlur = 5;
+      ctx.fillText('星云迷雾', fp.x, fp.y);
       ctx.restore();
     }
   }
@@ -1228,18 +1417,19 @@ export class PlanetJamGame {
     }
   }
 
-  /** ⛰️ 大山从天而降砸碎迷雾特效（使用手绘雪山 Sprite，零 Emoji 依赖） @param {CanvasRenderingContext2D} ctx */
+  /** ⛰️ 大山从天而降砸碎迷雾特效（优先使用 3D 立体雪山 PNG） @param {CanvasRenderingContext2D} ctx */
   renderSmashAnim(ctx) {
     if (!this.smashAnim) return;
     const p = 1 - Math.max(0, this.smashAnim.timer / this.smashAnim.maxTimer);
     const scale = p < 0.4 ? 2.6 - p * 3.4 : 1.24 - (p - 0.4) * 0.6;
     const alpha = p < 0.7 ? 1 : Math.max(0, 1 - (p - 0.7) / 0.3);
-    const sprite = getItemSprite('mountain');
+    const img = this.getItemImg('mountain');
+    const drawTarget = img.complete && img.naturalWidth > 0 ? img : getItemSprite('mountain');
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(this.smashAnim.targetX, this.smashAnim.targetY);
     ctx.scale(scale, scale);
-    ctx.drawImage(sprite, -64, -64, 128, 128);
+    ctx.drawImage(drawTarget, -68, -68, 136, 136);
     ctx.restore();
   }
 

@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * 单线 5/10 关递进关卡生成器（星控消消乐 · Planet Jam v3.0.0 旋转星球抓万物版）
+ * 单线 5/10 关递进关卡生成器（星控消消乐 · Planet Jam v3.1.0 旋转星球抓万物版）
  * - 彻底取消简单/中等/困难分栏，采用唯一单线通天航线：
  *   - 第 1~4 关：纯抓取入门（0 迷雾，4~6 种普通物品 + 1 组 ⏳沙漏，18~33 件）
  *   - 第 5 关：迷雾 + ⛰️大山首秀（1 团迷雾，2 组大山 + 1 组沙漏，39 件）
@@ -9,7 +9,7 @@
  * - 每种物品总数严格为 3 的倍数！
  */
 
-import { NORMAL_ITEM_IDS, PLANETS } from './planets.js?v=3.0.1';
+import { NORMAL_ITEM_IDS, PLANETS } from './planets.js?v=3.1.0';
 
 /**
  * @typedef {import('./planets.js').PlanetId} PlanetId
@@ -20,6 +20,9 @@ import { NORMAL_ITEM_IDS, PLANETS } from './planets.js?v=3.0.1';
  *   // 相对星球中心的归一化极坐标偏移（本地坐标系，随星球一起旋转！）
  *   lx: number;
  *   ly: number;
+ *   vx: number;
+ *   vy: number;
+ *   vRot: number;
  *   layer: number;    // 0=底层, 越大越靠上层
  *   rot: number;      // 物品自身微倾角
  *   scale: number;
@@ -122,7 +125,7 @@ export function getLevelConfig(level) {
       spinSpeed: 0.17,
       totalItems: 0,
       seed,
-      tipText: '🌫️ 星云迷雾出现！凑齐 3 座 ⛰️ 大山即可砸碎迷雾！',
+      tipText: '✨ 星云迷雾出现！凑齐 3 座大山即可砸碎迷雾！',
     };
   }
 
@@ -248,6 +251,9 @@ export function generateLevel(level) {
     itemId,
     lx: spots[idx].lx,
     ly: spots[idx].ly,
+    vx: 0,
+    vy: 0,
+    vRot: 0,
     layer: spots[idx].layer,
     rot: spots[idx].rot,
     scale: spots[idx].scale,

@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * 零外链素材 Web Audio API 程序化音效模块（星控消消乐 · Planet Jam v3.0.0）
+ * 零外链素材 Web Audio API 程序化音效模块（星控消消乐 · Planet Jam v3.1.0）
  */
 
 const MUTE_KEY = 'planet_jam_muted';
@@ -123,6 +123,14 @@ export function playRocket() {
 export function playShake() {
   for (let i = 0; i < 4; i++) {
     playTone(260 + i * 70, 380 + i * 60, 0.08, 'triangle', 0.07, i * 0.065);
+  }
+}
+
+/** 📱 手机晃动体感轻微碰撞声 */
+export function playRattle() {
+  const count = 2 + Math.floor(Math.random() * 2);
+  for (let i = 0; i < count; i++) {
+    playTone(320 + Math.random() * 140, 210, 0.045, 'triangle', 0.05, i * 0.038);
   }
 }
 

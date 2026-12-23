@@ -1,11 +1,11 @@
 // @ts-check
 /**
- * 单线 S 型通天星河航线（星控消消乐 · Planet Jam v3.0.0）
+ * 单线 S 型通天星河航线（星控消消乐 · Planet Jam v3.1.0）
  * - 唯一单线闯关：第 1~4 关纯解压，第 5 关解锁迷雾+⛰️大山，每 10 关超难星域大关
  * - 节点直接使用高清 3D 实景天体图
  */
 
-import { PLANETS } from './planets.js?v=3.0.1';
+import { PLANETS } from './planets.js?v=3.1.0';
 
 /**
  * @typedef {{
