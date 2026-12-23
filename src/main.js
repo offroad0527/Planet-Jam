@@ -1,22 +1,22 @@
 // @ts-check
 /**
- * 星控消消乐（Planet Jam）入口与双视图状态管理
- * - 视图一：S 型通天星河航线（选关主页，简单/中等/困难 3 档主题 + 星球图鉴）
- * - 视图二：局内游玩页面（清爽顶栏 + 自适应高清 Canvas + 3 激励道具）
- * - 合成提示全套接入：飘字 + 不打断新发现横幅 + 生涯首次发现自转星球特写卡 + 通关星球徽章墙
+ * 星控消消乐（Planet Jam）v1.0.0 入口与双视图状态管理
+ * - 视图一：S 型通天星河航线（3D 天体节点）
+ * - 视图二：旋转晶格大星球 + 3+1 自动连射发射轨 + 解谜队列（限次道具）
+ * - 3D 实景天体图鉴（10 颗）、首次解锁特写卡、通关结算徽章
  */
 
-import * as audio from './audio.js?v=0.3.2';
-import * as sdk from './sdk.js?v=0.3.2';
-import { PlanetSortGame } from './game.js?v=0.3.2';
-import { drawSpinningPlanet, PLANET_MAP, PLANETS } from './planets.js?v=0.3.2';
-import { formatTime, renderRouteMap } from './mapView.js?v=0.3.2';
+import * as audio from './audio.js?v=1.0.0';
+import * as sdk from './sdk.js?v=1.0.0';
+import { PlanetJamGame } from './game.js?v=1.0.0';
+import { PLANET_MAP, PLANETS } from './planets.js?v=1.0.0';
+import { formatTime, renderRouteMap } from './mapView.js?v=1.0.0';
 
 /** @typedef {import('./levelGen.js').GameMode} GameMode */
 /** @typedef {import('./planets.js').PlanetId} PlanetId */
 /** @typedef {import('./game.js').HudSnapshot} HudSnapshot */
 
-const SAVE_KEY = 'planet_jam_save_v2';
+const SAVE_KEY = 'planet_jam_save_v3';
 
 /**
  * @typedef {{
@@ -63,7 +63,7 @@ function persistSave(data) {
   try {
     window.localStorage.setItem(SAVE_KEY, JSON.stringify(data));
   } catch {
-    // 忽略存储受限
+    // 忽略
   }
 }
 
@@ -92,15 +92,19 @@ const timerTextEl = mustEl('timer-text');
 const btnRestart = mustEl('btn-restart');
 const btnSound = mustEl('btn-sound');
 const canvas = /** @type {HTMLCanvasElement} */ (mustEl('game-canvas'));
-const btnMagnet = /** @type {HTMLButtonElement} */ (mustEl('btn-magnet'));
+
+const btnLaser = /** @type {HTMLButtonElement} */ (mustEl('btn-laser'));
+const tagLaser = mustEl('tag-laser');
 const btnShuffle = /** @type {HTMLButtonElement} */ (mustEl('btn-shuffle'));
-const btnUndo = /** @type {HTMLButtonElement} */ (mustEl('btn-undo'));
+const tagShuffle = mustEl('tag-shuffle');
+const btnEject = /** @type {HTMLButtonElement} */ (mustEl('btn-eject'));
+const tagEject = mustEl('tag-eject');
 
 const discoveryBannerEl = mustEl('discovery-banner');
 const toastEl = mustEl('toast');
 
 const discoveryModal = mustEl('discovery-modal');
-const discoveryCanvas = /** @type {HTMLCanvasElement} */ (mustEl('discovery-canvas'));
+const discImgEl = /** @type {HTMLImageElement} */ (mustEl('disc-img'));
 const discTitleEl = mustEl('disc-title');
 const discEnEl = mustEl('disc-en');
 const discDescEl = mustEl('disc-desc');
@@ -112,29 +116,29 @@ const codexGridEl = mustEl('codex-grid');
 const btnCodexClose = mustEl('btn-codex-close');
 
 const winModal = mustEl('win-modal');
+const winPlanetImgEl = /** @type {HTMLImageElement} */ (mustEl('win-planet-img'));
 const winSummaryEl = mustEl('win-summary');
-const winPlanetsEl = mustEl('win-planets');
 const btnNextLevel = mustEl('btn-next-level');
 const btnWinHome = mustEl('btn-win-home');
 const btnWinReplay = mustEl('btn-win-replay');
 
 const deadlockModal = mustEl('deadlock-modal');
-const btnReviveTray = mustEl('btn-revive-tray');
-const btnReviveTarget = mustEl('btn-revive-target');
-const btnReviveMagnet = mustEl('btn-revive-magnet');
+const btnReviveRail = mustEl('btn-revive-rail');
+const btnReviveLaser = mustEl('btn-revive-laser');
+const btnReviveEject = mustEl('btn-revive-eject');
 const btnReviveReplay = mustEl('btn-revive-replay');
 
 const MODE_META = {
-  easy: { label: '简单', desc: '3~4 种星球 · 轻松解压入门' },
-  medium: { label: '中等', desc: '5~6 种星球 · 善用临时格腾位' },
-  hard: { label: '困难', desc: '7~9 种星球 · 深空烧脑规划' },
+  easy: { label: '简单', desc: '3 层晶格 · 轻松体验旋转连射' },
+  medium: { label: '中等', desc: '4 层晶格 · 迷雾/限制线/光暗双星' },
+  hard: { label: '困难', desc: '5 层晶格 · 高压规划与极限连击' },
 };
 
 const save = loadSave();
 /** @type {GameMode} */
 let selectedMode = 'easy';
-/** @type {Set<PlanetId>} */
-let levelMergedSeen = new Set();
+/** @type {PlanetId | null} */
+let pendingDiscoveryAfterWin = null;
 
 /** @type {number | null} */
 let toastTimer = null;
@@ -178,88 +182,58 @@ function hideModals() {
   winModal.classList.add('hidden');
   deadlockModal.classList.add('hidden');
   codexModal.classList.add('hidden');
+  discoveryModal.classList.add('hidden');
 }
 
-// ---------- 新星球首次发现特写弹窗队列 ----------
-/** @type {PlanetId[]} */
-const discoveryQueue = [];
-/** @type {PlanetId | null} */
-let activeDiscovery = null;
-let discRaf = 0;
-
-function startDiscoverySpin() {
-  cancelAnimationFrame(discRaf);
-  const ctx = discoveryCanvas.getContext('2d');
-  if (!ctx) return;
-  const start = performance.now();
-  const loop = (/** @type {number} */ now) => {
-    if (!activeDiscovery) return;
-    const t = (now - start) / 1000;
-    ctx.clearRect(0, 0, discoveryCanvas.width, discoveryCanvas.height);
-    drawSpinningPlanet(ctx, activeDiscovery, 80, 80, 48, t, 1);
-    discRaf = requestAnimationFrame(loop);
-  };
-  discRaf = requestAnimationFrame(loop);
-}
-
-function showNextDiscovery() {
-  if (activeDiscovery || discoveryQueue.length === 0) return;
-  const pid = /** @type {PlanetId} */ (discoveryQueue.shift());
-  const def = PLANET_MAP[pid];
+/** @param {PlanetId} planetId */
+function showDiscoveryCard(planetId) {
+  const def = PLANET_MAP[planetId];
   if (!def) return;
-  activeDiscovery = pid;
+  discImgEl.src = def.image;
+  discImgEl.alt = def.name;
   discTitleEl.textContent = def.name;
   discEnEl.textContent = def.enName;
   discDescEl.textContent = def.desc;
   discoveryModal.classList.remove('hidden');
-  game.setPaused(true);
-  startDiscoverySpin();
 }
 
-btnDiscOk.addEventListener('click', () => {
-  audio.playTap();
-  activeDiscovery = null;
-  cancelAnimationFrame(discRaf);
-  discoveryModal.classList.add('hidden');
-  if (discoveryQueue.length > 0) {
-    showNextDiscovery();
-  } else {
-    game.setPaused(false);
-  }
-});
-
-// ---------- 星球图鉴弹窗 ----------
 function openCodex() {
   audio.playTap();
-  codexSubtitleEl.textContent = `已点亮 ${save.discovered.length} / ${PLANETS.length} 颗经典天体`;
+  codexSubtitleEl.textContent = `已点亮 ${save.discovered.length} / ${PLANETS.length} 颗 3D 立体天体`;
   codexGridEl.innerHTML = '';
   for (const p of PLANETS) {
     const unlocked = save.discovered.includes(p.id);
     const item = document.createElement('div');
     item.className = unlocked ? 'codex-item' : 'codex-item locked';
-    item.style.setProperty('--orb-base', p.base);
-    item.style.setProperty('--orb-mid', p.mid);
-    item.style.setProperty('--orb-dark', p.dark);
     item.style.setProperty('--orb-glow', p.glow);
 
-    const orb = document.createElement('div');
-    orb.className = 'codex-orb';
-    if (!unlocked) orb.textContent = '?';
+    if (unlocked) {
+      const img = document.createElement('img');
+      img.className = 'codex-orb-img';
+      img.src = p.image;
+      img.alt = p.name;
+      item.appendChild(img);
+    } else {
+      const orb = document.createElement('div');
+      orb.className = 'codex-orb';
+      orb.textContent = '?';
+      item.appendChild(orb);
+    }
+
     const name = document.createElement('div');
     name.className = 'codex-name';
-    name.textContent = unlocked ? p.name : '未发现';
-
-    item.appendChild(orb);
+    name.textContent = unlocked ? p.name : '未点亮';
     item.appendChild(name);
+
     if (unlocked && p.special === 'prism') {
       const tag = document.createElement('span');
       tag.className = 'codex-badge prism';
-      tag.textContent = '彩虹大招';
+      tag.textContent = '彩虹炮';
       item.appendChild(tag);
     } else if (unlocked && p.special === 'blackhole') {
       const tag = document.createElement('span');
       tag.className = 'codex-badge blackhole';
-      tag.textContent = '时空裂隙';
+      tag.textContent = '暗物质';
       item.appendChild(tag);
     }
     codexGridEl.appendChild(item);
@@ -267,45 +241,44 @@ function openCodex() {
   codexModal.classList.remove('hidden');
 }
 
-// ---------- 核心游戏实例 ----------
+/**
+ * 同步底部限次道具按钮与复活弹窗可用项（每关每项最多看广告 1 次）
+ * @param {HudSnapshot} hud
+ */
+function syncBoosterState(hud) {
+  const b = hud.boosterUsed;
+  btnLaser.disabled = b.laser;
+  btnLaser.classList.toggle('used', b.laser);
+  tagLaser.textContent = b.laser ? '已用完' : 'AD×1';
+
+  btnShuffle.disabled = b.shuffle;
+  btnShuffle.classList.toggle('used', b.shuffle);
+  tagShuffle.textContent = b.shuffle ? '已用完' : 'AD×1';
+
+  btnEject.disabled = b.eject;
+  btnEject.classList.toggle('used', b.eject);
+  tagEject.textContent = b.eject ? '已用完' : 'AD×1';
+
+  btnReviveRail.classList.toggle('hidden', b.unlockRail);
+  btnReviveLaser.classList.toggle('hidden', b.laser);
+  btnReviveEject.classList.toggle('hidden', b.eject);
+}
+
 /** @param {HudSnapshot} hud */
 function updateHud(hud) {
   const label = MODE_META[hud.mode]?.label ?? '简单';
   levelTitleEl.textContent = `${label} · 第 ${hud.level} 关`;
-  progressTextEl.textContent = `${hud.completedPlanets}/${hud.totalPlanets}`;
+  progressTextEl.textContent = `剩 ${hud.aliveCrystals}`;
   timerTextEl.textContent = formatTime(hud.elapsedSeconds);
-  btnUndo.disabled = !hud.canUndo;
-  btnReviveTray.classList.toggle('hidden', hud.lockedTrayCount <= 0);
-  btnReviveTarget.classList.toggle('hidden', hud.lockedTargetCount <= 0);
+  syncBoosterState(hud);
 }
 
-const game = new PlanetSortGame(canvas, {
+const game = new PlanetJamGame(canvas, {
   onHudChange: updateHud,
   onToast: showToast,
   onSpecialEvent: (type, detail) => {
-    const icon =
-      type === 'prism' ? '🌈' : type === 'blackhole' ? '🟣' : type === 'trayFuse' ? '💥' : '⚡';
+    const icon = type === 'prism' ? '🌈' : type === 'blackhole' ? '🟣' : '⚡';
     showBanner(`${icon} ${detail}`);
-  },
-  onPlanetMerged: (planetId, chain, source) => {
-    const def = PLANET_MAP[planetId];
-    if (!def) return;
-    const isCareerFirst = !save.discovered.includes(planetId);
-    if (isCareerFirst) {
-      save.discovered.push(planetId);
-      persistSave(save);
-      updateCodexBadge();
-      showBanner(`✨ 新发现星球：${def.name} (${def.enName})`);
-      discoveryQueue.push(planetId);
-      window.setTimeout(() => showNextDiscovery(), 460);
-    } else if (source === 'trayFuse') {
-      showBanner(`💥 隐藏熔炼！${def.name} 提前归位`);
-    } else if (!levelMergedSeen.has(planetId)) {
-      levelMergedSeen.add(planetId);
-      showBanner(`🪐 已合成 ${def.name}！`);
-    } else if (chain >= 2) {
-      showBanner(`⚡ 连锁 ×${chain}！${def.name} 归位`);
-    }
   },
   onWin: (hud) => {
     const modeSave = save.modes[hud.mode];
@@ -315,32 +288,42 @@ const game = new PlanetSortGame(canvas, {
       modeSave.bestTimes[key] = Math.max(1, hud.elapsedSeconds);
     }
     modeSave.unlocked = Math.max(modeSave.unlocked, hud.level + 1);
-    persistSave(save);
 
-    winSummaryEl.textContent = `用时 ${formatTime(hud.elapsedSeconds)} · 共点击 ${hud.moves} 次`;
-    winPlanetsEl.innerHTML = '';
-    for (const [pid, count] of Object.entries(hud.mergedCounts)) {
-      const def = PLANET_MAP[/** @type {PlanetId} */ (pid)];
-      if (!def) continue;
-      const chip = document.createElement('div');
-      chip.className = 'win-planet-chip';
-      const dot = document.createElement('span');
-      dot.className = 'win-dot';
-      dot.style.background = `radial-gradient(circle at 30% 30%, ${def.base}, ${def.mid}, ${def.dark})`;
-      const txt = document.createElement('span');
-      txt.textContent = `${def.name} ×${count}`;
-      chip.appendChild(dot);
-      chip.appendChild(txt);
-      winPlanetsEl.appendChild(chip);
+    const pid = hud.targetPlanetId;
+    const def = PLANET_MAP[pid] ?? PLANETS[0];
+    const isFirstUnlock = !save.discovered.includes(pid);
+    if (isFirstUnlock) {
+      save.discovered.push(pid);
+      pendingDiscoveryAfterWin = pid;
+    } else {
+      pendingDiscoveryAfterWin = null;
     }
-    winModal.classList.remove('hidden');
+    persistSave(save);
+    updateCodexBadge();
+
+    winPlanetImgEl.src = def.image;
+    winPlanetImgEl.alt = def.name;
+    winSummaryEl.textContent = `${def.name}已爆破 · 用时 ${formatTime(hud.elapsedSeconds)} · 最高连击 ×${hud.maxCombo}`;
+    if (pendingDiscoveryAfterWin) {
+      showDiscoveryCard(pendingDiscoveryAfterWin);
+    } else {
+      winModal.classList.remove('hidden');
+    }
   },
   onDeadlock: () => {
     deadlockModal.classList.remove('hidden');
   },
 });
 
-// ---------- 双视图切换与通天航线渲染 ----------
+btnDiscOk.addEventListener('click', () => {
+  audio.playTap();
+  discoveryModal.classList.add('hidden');
+  if (pendingDiscoveryAfterWin) {
+    pendingDiscoveryAfterWin = null;
+    winModal.classList.remove('hidden');
+  }
+});
+
 function renderHome() {
   document.body.setAttribute('data-theme', selectedMode);
   diffTabs.forEach((tab) => {
@@ -360,11 +343,6 @@ function renderHome() {
 
 function showHome() {
   hideModals();
-  activeDiscovery = null;
-  discoveryQueue.length = 0;
-  cancelAnimationFrame(discRaf);
-  discoveryModal.classList.add('hidden');
-  game.setPaused(false);
   game.setActive(false);
   playView.classList.add('hidden');
   homeView.classList.remove('hidden');
@@ -379,14 +357,12 @@ function startLevel(mode, level) {
   audio.playTap();
   selectedMode = mode;
   document.body.setAttribute('data-theme', mode);
-  levelMergedSeen = new Set();
   hideModals();
   homeView.classList.add('hidden');
   playView.classList.remove('hidden');
   game.loadLevel(mode, level);
 }
 
-// ---------- 事件绑定 ----------
 diffTabs.forEach((tab) => {
   tab.addEventListener('click', () => {
     audio.playTap();
@@ -395,38 +371,29 @@ diffTabs.forEach((tab) => {
   });
 });
 
-btnStartCurrent.addEventListener('click', () => {
-  startLevel(selectedMode, save.modes[selectedMode].unlocked);
-});
-
+btnStartCurrent.addEventListener('click', () => startLevel(selectedMode, save.modes[selectedMode].unlocked));
 btnCodex.addEventListener('click', openCodex);
 btnCodexClose.addEventListener('click', () => {
   audio.playTap();
   codexModal.classList.add('hidden');
 });
-
 btnBackHome.addEventListener('click', () => {
   audio.playTap();
   showHome();
 });
-
 btnHomeSound.addEventListener('click', () => {
   audio.toggleMute();
   updateSoundIcons();
 });
-
 btnSound.addEventListener('click', () => {
   audio.toggleMute();
   updateSoundIcons();
 });
+btnRestart.addEventListener('click', () => startLevel(game.mode, game.level));
 
-btnRestart.addEventListener('click', () => {
-  startLevel(game.mode, game.level);
-});
-
-btnMagnet.addEventListener('click', () => game.useMagnet());
+btnLaser.addEventListener('click', () => game.useLaser());
 btnShuffle.addEventListener('click', () => game.useShuffle());
-btnUndo.addEventListener('click', () => game.useUndo());
+btnEject.addEventListener('click', () => game.useEject());
 
 btnNextLevel.addEventListener('click', () => startLevel(game.mode, game.level + 1));
 btnWinHome.addEventListener('click', () => {
@@ -435,21 +402,20 @@ btnWinHome.addEventListener('click', () => {
 });
 btnWinReplay.addEventListener('click', () => startLevel(game.mode, game.level));
 
-btnReviveTray.addEventListener('click', async () => {
-  const ok = await game.unlockTraySlot();
+btnReviveRail.addEventListener('click', async () => {
+  const ok = await game.unlockRailSlot();
   if (ok) hideModals();
 });
-btnReviveTarget.addEventListener('click', async () => {
-  const ok = await game.unlockTargetSlot();
+btnReviveLaser.addEventListener('click', async () => {
+  const ok = await game.useLaser();
   if (ok) hideModals();
 });
-btnReviveMagnet.addEventListener('click', async () => {
-  const ok = await game.useMagnet();
+btnReviveEject.addEventListener('click', async () => {
+  const ok = await game.useEject();
   if (ok) hideModals();
 });
 btnReviveReplay.addEventListener('click', () => startLevel(game.mode, game.level));
 
-// 初始化启动：默认进入「通天星河航线」选关主页
 updateSoundIcons();
 sdk.init().finally(() => {
   showHome();

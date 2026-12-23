@@ -1,15 +1,12 @@
 // @ts-check
 /**
- * 零外链素材 Web Audio API 程序化音效模块
- * 所有音效均由振荡器与包络实时合成，支持静音偏好持久化。
+ * 零外链素材 Web Audio API 程序化音效模块（星控消消乐 · Planet Jam v1.0.0）
  */
 
-const MUTE_KEY = 'planet_sort_muted';
+const MUTE_KEY = 'planet_jam_muted';
 
 /** @type {AudioContext | null} */
 let ctx = null;
-
-/** @type {boolean} */
 let muted = false;
 
 try {
@@ -18,10 +15,7 @@ try {
   muted = false;
 }
 
-/**
- * 获取或懒初始化 AudioContext
- * @returns {AudioContext | null}
- */
+/** @returns {AudioContext | null} */
 function ensureCtx() {
   if (muted) return null;
   if (!ctx) {
@@ -41,7 +35,6 @@ function ensureCtx() {
 }
 
 /**
- * 播放单音包络
  * @param {number} freqStart
  * @param {number} freqEnd
  * @param {number} duration
@@ -49,7 +42,7 @@ function ensureCtx() {
  * @param {number} gainPeak
  * @param {number} [delay]
  */
-function playTone(freqStart, freqEnd, duration, type = 'sine', gainPeak = 0.14, delay = 0) {
+function playTone(freqStart, freqEnd, duration, type = 'sine', gainPeak = 0.12, delay = 0) {
   const audio = ensureCtx();
   if (!audio) return;
   const now = audio.currentTime + delay;
@@ -61,7 +54,7 @@ function playTone(freqStart, freqEnd, duration, type = 'sine', gainPeak = 0.14, 
     osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
   }
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.linearRampToValueAtTime(gainPeak, now + Math.min(0.015, duration * 0.25));
+  gain.gain.linearRampToValueAtTime(gainPeak, now + Math.min(0.012, duration * 0.25));
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
   osc.connect(gain);
   gain.connect(audio.destination);
@@ -74,77 +67,82 @@ export function isMuted() {
   return muted;
 }
 
-/** @returns {boolean} 切换后的静音状态 */
+/** @returns {boolean} */
 export function toggleMute() {
   muted = !muted;
   try {
     window.localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
   } catch {
-    // 忽略存储受限
+    // 忽略
   }
-  if (!muted) {
-    playTap();
-  }
+  if (!muted) playTap();
   return muted;
 }
 
-/** 轻触/点击碎片 */
 export function playTap() {
-  playTone(520, 680, 0.07, 'triangle', 0.09);
+  playTone(520, 680, 0.065, 'triangle', 0.09);
 }
 
-/** 被遮挡晃动提示 */
 export function playBlocked() {
-  playTone(190, 145, 0.09, 'sawtooth', 0.06);
+  playTone(190, 138, 0.09, 'sawtooth', 0.06);
+}
+
+/** 星能球核入轨 */
+export function playLoadRail() {
+  playTone(420, 740, 0.09, 'triangle', 0.1);
 }
 
 /**
- * 命中顶部目标槽（step ∈ {1,2,3} 音高逐级上升）
- * @param {number} step
+ * 清脆高频连射音效（随连击数平滑升调）
+ * @param {number} combo
  */
-export function playTargetHit(step = 1) {
-  const scale = [523.25, 659.25, 783.99];
-  const base = scale[Math.min(2, Math.max(0, step - 1))];
-  playTone(base, base * 1.15, 0.14, 'triangle', 0.12);
-  playTone(base * 1.5, base * 1.5, 0.12, 'sine', 0.06, 0.03);
+export function playLaserShot(combo = 1) {
+  const step = Math.min(18, Math.max(0, combo));
+  const f = 460 * Math.pow(1.032, step);
+  playTone(f, f * 1.42, 0.065, 'triangle', 0.075);
 }
 
-/** 落入底部临时收纳格 */
-export function playTrayDrop() {
-  playTone(340, 220, 0.11, 'sine', 0.1);
+/** 晶格爆碎反馈 */
+export function playCrystalPop(combo = 1) {
+  const step = Math.min(16, Math.max(0, combo));
+  const f = 640 * Math.pow(1.03, step);
+  playTone(f, f * 0.72, 0.075, 'sine', 0.075);
 }
 
-/** 三块碎片合体成完整星球 */
-export function playMerge() {
-  const notes = [523.25, 659.25, 783.99, 1046.5];
-  notes.forEach((f, i) => {
-    playTone(f, f * 1.03, 0.24, 'triangle', 0.11, i * 0.045);
+/** 解开限制线 / 迷雾散开 */
+export function playUnlink() {
+  playTone(660, 1046, 0.14, 'triangle', 0.1);
+  playTone(990, 1320, 0.11, 'sine', 0.06, 0.04);
+}
+
+/** 彩虹激光道具 / 光体彩虹炮 */
+export function playPrismNova() {
+  const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+  chord.forEach((f, i) => {
+    playTone(f * 0.96, f * 1.12, 0.3, 'triangle', 0.1, i * 0.036);
   });
 }
 
-/**
- * 自动补位连锁音效（chain 越高越亮）
- * @param {number} chain
- */
-export function playCascade(chain = 1) {
-  const boost = Math.pow(1.06, Math.min(8, Math.max(0, chain - 1)));
-  playTone(620 * boost, 880 * boost, 0.16, 'sine', 0.11);
+/** 黑洞裂隙再生暗物质 */
+export function playBlackHoleRift() {
+  playTone(195, 62, 0.44, 'sawtooth', 0.08, 0);
+  playTone(130, 48, 0.48, 'sine', 0.11, 0.04);
 }
 
-/** 使用激励道具（磁铁 / 重排 / 撤回） */
+/** 使用辅助道具 */
 export function playBooster() {
-  playTone(440, 980, 0.22, 'triangle', 0.12);
-  playTone(660, 1180, 0.18, 'sine', 0.08, 0.06);
+  playTone(440, 980, 0.2, 'triangle', 0.11);
+  playTone(660, 1180, 0.16, 'sine', 0.07, 0.05);
 }
 
-/** 解锁额外目标槽 / 临时收纳格 */
+/** 解锁第 4 发射轨 */
 export function playUnlock() {
   playTone(493.88, 493.88, 0.12, 'triangle', 0.11, 0);
-  playTone(739.99, 739.99, 0.22, 'triangle', 0.12, 0.08);
-  playTone(987.77, 1046.5, 0.26, 'sine', 0.09, 0.15);
+  playTone(739.99, 739.99, 0.2, 'triangle', 0.12, 0.07);
+  playTone(987.77, 1046.5, 0.24, 'sine', 0.09, 0.14);
 }
 
-/** 关卡胜利 */
+/** 星球核心爆炸通关 */
 export function playWin() {
   const melody = [523.25, 659.25, 783.99, 1046.5, 1318.5];
   melody.forEach((f, i) => {
@@ -152,37 +150,8 @@ export function playWin() {
   });
 }
 
-/** 关卡卡死失败 */
+/** 发射轨堵塞失败 */
 export function playFail() {
   playTone(392, 330, 0.22, 'sawtooth', 0.06, 0);
   playTone(311.13, 246.94, 0.34, 'sawtooth', 0.06, 0.18);
-}
-
-/** 光体星球七彩激光大招 */
-export function playPrismNova() {
-  const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
-  chord.forEach((f, i) => {
-    playTone(f * 0.96, f * 1.12, 0.34, 'triangle', 0.11, i * 0.04);
-  });
-}
-
-/** 黑洞时空裂隙（低沉下潜共振） */
-export function playBlackHoleRift() {
-  playTone(185, 58, 0.46, 'sawtooth', 0.08, 0);
-  playTone(124, 46, 0.5, 'sine', 0.12, 0.05);
-}
-
-/** 临时收纳格 3 连隐藏熔炼 */
-export function playTrayFuse() {
-  const notes = [587.33, 739.99, 880, 1174.66];
-  notes.forEach((f, i) => {
-    playTone(f, f * 1.05, 0.26, 'triangle', 0.12, i * 0.038);
-  });
-}
-
-/** 星际跃迁（Fever）充能满触发 */
-export function playHyperDrive() {
-  playTone(330, 880, 0.3, 'sawtooth', 0.06, 0);
-  playTone(440, 1320, 0.32, 'triangle', 0.11, 0.05);
-  playTone(880, 1760, 0.26, 'sine', 0.08, 0.12);
 }

@@ -1,13 +1,11 @@
 // @ts-check
 /**
- * 精品 S 型通天星河航线（选关主页地图）组件 v0.3
- * - 多层深空银河星云、闪烁繁星、流星与远景巨型星环装饰（纯 SVG，零大图）
- * - 双层发光 S 型星轨（柔光星河底轨 + 锐利星光顶线）
- * - 每 5 关一个「星域章节」里程碑横幅（近地轨道 / 小行星带 / 巨星环带 / 深空星云…）
- * - 每个已解锁节点渲染真实立体行星纹理与光环，已通关展示 1~3 颗金星 + 最佳用时
+ * 精品 S 型通天星河航线（选关主页地图）v1.0.0
+ * - 节点直接使用高清 3D 立体天体实景图 ./assets/planets/<id>.jpg
+ * - 保留双层发光 S 型星轨、多层星云、每 5 关星域章节、1~3 颗金星与最佳用时
  */
 
-import { drawSpinningPlanet, PLANETS } from './planets.js?v=0.3.2';
+import { PLANETS } from './planets.js?v=1.0.0';
 
 /**
  * @typedef {import('./levelGen.js').GameMode} GameMode
@@ -39,14 +37,12 @@ export function formatTime(sec) {
 }
 
 /**
- * 根据难度与最佳用时计算 1~3 颗星评级
  * @param {GameMode} mode
  * @param {number} sec
- * @returns {number}
  */
 function calcStars(mode, sec) {
   if (!sec || sec <= 0) return 0;
-  const target = mode === 'easy' ? 45 : mode === 'medium' ? 110 : 190;
+  const target = mode === 'easy' ? 45 : mode === 'medium' ? 95 : 160;
   if (sec <= target) return 3;
   if (sec <= target * 1.7) return 2;
   return 1;
@@ -57,9 +53,7 @@ function nodeXPercent(idx) {
   return 50 + Math.sin(idx * 0.96 - 0.65) * 28;
 }
 
-/**
- * @param {number} seed
- */
+/** @param {number} seed */
 function seeded(seed) {
   let s = seed >>> 0;
   return () => {
@@ -69,7 +63,6 @@ function seeded(seed) {
 }
 
 /**
- * 渲染通天星河航线地图并自动滚动至当前关
  * @param {HTMLElement} scrollEl
  * @param {HTMLElement} canvasEl
  * @param {MapRenderOptions} opts
@@ -77,7 +70,7 @@ function seeded(seed) {
 export function renderRouteMap(scrollEl, canvasEl, opts) {
   const { mode, unlocked, bestTimes, onSelectLevel } = opts;
   const totalNodes = Math.max(20, unlocked + 12);
-  const stepY = 82;
+  const stepY = 86;
   const topPad = 94;
   const bottomPad = 112;
   const totalH = topPad + bottomPad + (totalNodes - 1) * stepY;
@@ -107,7 +100,6 @@ export function renderRouteMap(scrollEl, canvasEl, opts) {
   svg.setAttribute('viewBox', `0 0 ${mapW} ${totalH}`);
   svg.setAttribute('preserveAspectRatio', 'none');
 
-  // 1. 多层星云发光带与远景巨型带环星轮廓
   const defs = document.createElementNS(svgNS, 'defs');
   const makeGlowGrad = (/** @type {string} */ id, /** @type {string} */ col) => {
     const rg = document.createElementNS(svgNS, 'radialGradient');
@@ -127,8 +119,6 @@ export function renderRouteMap(scrollEl, canvasEl, opts) {
   svg.appendChild(defs);
 
   const rand = seeded(mode === 'easy' ? 11 : mode === 'medium' ? 22 : 33);
-
-  // 星云团沿途铺开
   for (let y = totalH - 120; y > 60; y -= 220) {
     const ell = document.createElementNS(svgNS, 'ellipse');
     ell.setAttribute('cx', String(40 + rand() * 280));
@@ -139,7 +129,6 @@ export function renderRouteMap(scrollEl, canvasEl, opts) {
     svg.appendChild(ell);
   }
 
-  // 远景巨型半透明星环轮廓增加景深
   for (let y = totalH - 260; y > 140; y -= 420) {
     const cx = rand() > 0.5 ? 64 : 296;
     const g = document.createElementNS(svgNS, 'g');
@@ -163,32 +152,17 @@ export function renderRouteMap(scrollEl, canvasEl, opts) {
     svg.appendChild(g);
   }
 
-  // 繁星与流星
   const starCount = Math.floor(totalH / 12);
   for (let i = 0; i < starCount; i++) {
     const st = document.createElementNS(svgNS, 'circle');
     st.setAttribute('cx', (rand() * mapW).toFixed(1));
     st.setAttribute('cy', (rand() * totalH).toFixed(1));
-    const sr = 0.8 + rand() * 2.1;
-    st.setAttribute('r', sr.toFixed(1));
+    st.setAttribute('r', (0.8 + rand() * 2.0).toFixed(1));
     st.setAttribute('fill', rand() > 0.78 ? '#ffeeb8' : '#e0f0ff');
     st.setAttribute('opacity', (0.38 + rand() * 0.62).toFixed(2));
     svg.appendChild(st);
   }
-  for (let y = totalH - 180; y > 120; y -= 360) {
-    const mx = 40 + rand() * 220;
-    const ln = document.createElementNS(svgNS, 'line');
-    ln.setAttribute('x1', String(mx));
-    ln.setAttribute('y1', String(y));
-    ln.setAttribute('x2', String(mx + 46));
-    ln.setAttribute('y2', String(y - 22));
-    ln.setAttribute('stroke', 'rgba(255, 248, 210, 0.36)');
-    ln.setAttribute('stroke-width', '1.6');
-    ln.setAttribute('stroke-linecap', 'round');
-    svg.appendChild(ln);
-  }
 
-  // 2. 双层发光 S 型星河航道
   for (let i = 0; i < points.length - 1; i++) {
     const a = points[i];
     const b = points[i + 1];
@@ -197,7 +171,6 @@ export function renderRouteMap(scrollEl, canvasEl, opts) {
     const d = `M ${a.xPx.toFixed(1)} ${a.yPx.toFixed(1)} C ${a.xPx.toFixed(1)} ${cy1.toFixed(1)}, ${b.xPx.toFixed(1)} ${cy2.toFixed(1)}, ${b.xPx.toFixed(1)} ${b.yPx.toFixed(1)}`;
     const isLit = a.level < unlocked;
 
-    // 底层宽柔光带
     const glowPath = document.createElementNS(svgNS, 'path');
     glowPath.setAttribute('d', d);
     glowPath.setAttribute('fill', 'none');
@@ -206,7 +179,6 @@ export function renderRouteMap(scrollEl, canvasEl, opts) {
     glowPath.setAttribute('stroke-linecap', 'round');
     svg.appendChild(glowPath);
 
-    // 顶层锐利航线
     const corePath = document.createElementNS(svgNS, 'path');
     corePath.setAttribute('d', d);
     corePath.setAttribute('fill', 'none');
@@ -218,27 +190,23 @@ export function renderRouteMap(scrollEl, canvasEl, opts) {
   }
   canvasEl.appendChild(svg);
 
-  // 3. 每 5 关一个「星域章节」里程碑横幅
   for (let startLv = 1; startLv <= totalNodes; startLv += 5) {
     const pt = points[startLv - 1];
     if (!pt) continue;
     const secIdx = Math.floor((startLv - 1) / 5);
-    const secName = SECTOR_NAMES[secIdx % SECTOR_NAMES.length];
     const banner = document.createElement('div');
     banner.className = 'sector-banner';
-    banner.style.top = `${pt.yPx + 42}px`;
-    banner.textContent = `第 ${secIdx + 1} 星域 · ${secName}`;
+    banner.style.top = `${pt.yPx + 46}px`;
+    banner.textContent = `第 ${secIdx + 1} 星域 · ${SECTOR_NAMES[secIdx % SECTOR_NAMES.length]}`;
     canvasEl.appendChild(banner);
   }
 
-  // 顶部提示
   const peak = document.createElement('div');
   peak.className = 'route-peak';
   peak.style.top = '24px';
   peak.textContent = '✨ 通天星轨 · 持续向深空延伸';
   canvasEl.appendChild(peak);
 
-  // 4. 真实立体小星球节点
   /** @type {HTMLElement | null} */
   let currentEl = null;
   for (const pt of points) {
@@ -265,21 +233,15 @@ export function renderRouteMap(scrollEl, canvasEl, opts) {
     if (isCurrent) btn.classList.add('current');
     if (isLocked) btn.classList.add('locked');
     btn.disabled = isLocked;
-    btn.setAttribute('aria-label', `第 ${pt.level} 关`);
+    btn.setAttribute('aria-label', `第 ${pt.level} 关 · ${planet.name}`);
 
     if (!isLocked) {
-      // 使用小 Canvas 实时绘出真实星球表面与光环
-      const size = isCurrent ? 74 : 60;
-      const orb = document.createElement('canvas');
-      orb.width = size * 2;
-      orb.height = size * 2;
-      orb.className = 'node-orb-canvas';
-      const octx = orb.getContext('2d');
-      if (octx) {
-        octx.scale(2, 2);
-        drawSpinningPlanet(octx, planet.id, size / 2, size / 2, isCurrent ? 25 : 21, pt.level * 1.4, 1);
-      }
-      btn.appendChild(orb);
+      const img = document.createElement('img');
+      img.className = 'node-planet-img';
+      img.src = planet.image;
+      img.alt = planet.name;
+      btn.style.boxShadow = `0 0 18px ${planet.glow}`;
+      btn.appendChild(img);
 
       const num = document.createElement('span');
       num.className = 'node-num';
@@ -318,7 +280,7 @@ export function renderRouteMap(scrollEl, canvasEl, opts) {
     } else if (isCurrent) {
       const tag = document.createElement('span');
       tag.className = 'route-tag';
-      tag.textContent = '当前关';
+      tag.textContent = `当前 · ${planet.name}`;
       wrap.appendChild(tag);
     }
 

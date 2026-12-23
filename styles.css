@@ -234,11 +234,14 @@ body[data-theme='hard'] .diff-tab.active {
   to { transform: rotate(360deg); }
 }
 
-.node-orb-canvas {
+.node-planet-img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid rgba(255, 255, 255, 0.36);
   pointer-events: none;
 }
 
@@ -247,7 +250,7 @@ body[data-theme='hard'] .diff-tab.active {
   z-index: 2;
   font-weight: 900;
   color: #ffffff;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9), 0 0 3px rgba(0, 0, 0, 0.95);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95), 0 0 4px rgba(0, 0, 0, 0.98);
 }
 
 .route-meta {
@@ -664,10 +667,36 @@ body[data-theme='hard'] .diff-tab.active {
   margin-bottom: 6px;
 }
 
-.discovery-canvas-wrap {
+.booster-btn.used {
+  opacity: 0.4;
+  filter: grayscale(0.75);
+}
+
+.booster-btn.used .booster-tag {
+  background: rgba(180, 192, 215, 0.25);
+  color: rgba(220, 232, 255, 0.72);
+}
+
+.discovery-img-wrap,
+.win-img-wrap {
   display: flex;
   justify-content: center;
-  margin: 2px 0 8px;
+  margin: 4px 0 10px;
+}
+
+.disc-planet-img,
+.win-planet-img {
+  width: 152px;
+  height: 152px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid rgba(255, 224, 150, 0.55);
+  box-shadow: 0 0 28px rgba(108, 198, 255, 0.48);
+}
+
+.win-planet-img {
+  width: 112px;
+  height: 112px;
 }
 
 .disc-en {
@@ -723,20 +752,25 @@ body[data-theme='hard'] .diff-tab.active {
   opacity: 0.52;
 }
 
-.codex-orb {
-  width: 38px;
-  height: 38px;
+.codex-orb-img {
+  width: 62px;
+  height: 62px;
   border-radius: 50%;
-  background: radial-gradient(circle at 30% 30%, var(--orb-base), var(--orb-mid) 58%, var(--orb-dark));
-  box-shadow: 0 0 12px var(--orb-glow);
+  object-fit: cover;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 0 14px var(--orb-glow, rgba(120, 180, 255, 0.35));
 }
 
 .codex-item.locked .codex-orb {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #2e3758, #14182e);
-  box-shadow: none;
+  border: 1px dashed rgba(200, 214, 255, 0.24);
   display: grid;
   place-items: center;
-  font-size: 14px;
+  font-size: 20px;
+  color: rgba(200, 214, 255, 0.5);
 }
 
 .codex-name {
