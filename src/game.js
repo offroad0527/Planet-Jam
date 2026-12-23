@@ -11,10 +11,11 @@
  * - 广告功能每关每项严格限用 1 次（摇散 / 撤回 / 槽满退回3件 / 超时加时30s）
  */
 
-import * as audio from './audio.js?v=3.0.0';
-import * as sdk from './sdk.js?v=3.0.0';
-import { ITEM_MAP, PLANET_MAP } from './planets.js?v=3.0.0';
-import { generateLevel } from './levelGen.js?v=3.0.0';
+import * as audio from './audio.js?v=3.0.1';
+import * as sdk from './sdk.js?v=3.0.1';
+import { ITEM_MAP, PLANET_MAP } from './planets.js?v=3.0.1';
+import { generateLevel } from './levelGen.js?v=3.0.1';
+import { getItemSprite } from './itemSprites.js?v=3.0.1';
 
 /**
  * @typedef {import('./planets.js').PlanetId} PlanetId
@@ -170,6 +171,7 @@ export class PlanetJamGame {
     /** @type {'playing' | 'won' | 'fail_full' | 'fail_time'} */
     this.status = 'playing';
     this.active = false;
+    this.paused = false;
     this.busyAd = false;
     this.time = 0;
     this.timeLeft = 120;
@@ -208,7 +210,7 @@ export class PlanetJamGame {
     let img = this.imgCache.get(pid);
     if (!img) {
       img = new Image();
-      img.src = PLANET_MAP[pid]?.image ?? './assets/planets/earth.jpg?v=3.0.0';
+      img.src = PLANET_MAP[pid]?.image ?? './assets/planets/earth.jpg?v=3.0.1';
       this.imgCache.set(pid, img);
     }
     return img;
@@ -219,6 +221,18 @@ export class PlanetJamGame {
     this.active = flag;
     if (flag) this.resize();
     else sdk.gameplayStop();
+  }
+
+  /** @param {boolean} flag */
+  setPaused(flag) {
+    this.paused = flag;
+    if (flag) {
+      this.pointerDown = false;
+      this.isDragging = false;
+      sdk.gameplayStop();
+    } else if (this.status === 'playing' && this.active) {
+      sdk.gameplayStart();
+    }
   }
 
   getLayout() {
@@ -352,6 +366,7 @@ export class PlanetJamGame {
     this.pointerDown = false;
     this.isDragging = false;
     this.status = 'playing';
+    this.paused = false;
     this.active = true;
     this.busyAd = false;
     this.timeLeft = gen.config.timeLimit;
@@ -436,7 +451,7 @@ export class PlanetJamGame {
 
   /** @param {PointerEvent} e */
   handlePointerDown(e) {
-    if (!this.active || this.status !== 'playing' || this.busyAd) return;
+    if (!this.active || this.paused || this.status !== 'playing' || this.busyAd) return;
     const { x, y } = this.getCanvasPoint(e);
     const p = this.getLayout().planet;
     this.pointerDown = true;
@@ -449,7 +464,7 @@ export class PlanetJamGame {
 
   /** @param {PointerEvent} e */
   handlePointerMove(e) {
-    if (!this.pointerDown || e.pointerId !== this.pointerId) return;
+    if (this.paused || !this.pointerDown || e.pointerId !== this.pointerId) return;
     const { x, y } = this.getCanvasPoint(e);
     if (!this.isDragging && Math.hypot(x - this.downX, y - this.downY) > 8) {
       this.isDragging = true;
@@ -474,7 +489,7 @@ export class PlanetJamGame {
     this.pointerDown = false;
     this.isDragging = false;
     this.pointerId = -1;
-    if (!wasDrag && this.status === 'playing' && !this.busyAd) {
+    if (!wasDrag && !this.paused && this.status === 'playing' && !this.busyAd) {
       this.tryTapItem(x, y);
     }
   }
@@ -572,6 +587,8 @@ export class PlanetJamGame {
       groups.set(id, arr);
     }
 
+    // 修复 Bug：消除后不再提前 return，确保继续检查并立即执行下方胜利/失败判定！
+    let matchedAny = false;
     const layout = this.getLayout();
     for (const [itemId, indices] of groups.entries()) {
       if (indices.length < 3) continue;
@@ -585,7 +602,6 @@ export class PlanetJamGame {
       const cx = sumX / 3;
       const cy = sumY / 3;
 
-      // 从后往前删除
       for (let k = remove.length - 1; k >= 0; k--) {
         this.tray.splice(remove[k], 1);
       }
@@ -605,23 +621,35 @@ export class PlanetJamGame {
         maxLife: 0.95,
       });
 
-      // 若是技能物品 → 存进底部「主动技能背包」（先不用、想用再点！）
       if (def.skill) {
         if (this.skills.length < MAX_SKILLS) {
           this.skills.push(def.skill);
           this.callbacks.onBanner?.(`✨ 已合成 ${def.emoji}${def.name} 技能卡！点击底部技能栏随时释放`);
         } else {
-          // 背包满时自动触发该技能，绝不浪费！
           this.executeSkill(def.skill);
         }
       }
 
-      this.emitHud();
-      return;
+      matchedAny = true;
+      break;
     }
 
-    // 检查胜负
-    if (this.getAliveCount() === 0 && this.status === 'playing') {
+    if (matchedAny) {
+      this.emitHud();
+      // 若槽内仍可能还有下一组 3 连，稍后再检查一次；同时立刻检查是否已全部清空！
+      if (this.getAliveCount() > 0) {
+        this.matchCheckTimer = 0.08;
+      }
+    }
+
+    this.checkWinOrFull();
+  }
+
+  checkWinOrFull() {
+    if (this.status !== 'playing' || this.flights.length > 0) return;
+    const layout = this.getLayout();
+
+    if (this.getAliveCount() === 0) {
       this.status = 'won';
       this.fireworkTimer = 0.05;
       const p = layout.planet;
@@ -636,7 +664,7 @@ export class PlanetJamGame {
       return;
     }
 
-    if (this.tray.length >= TRAY_CAPACITY && this.status === 'playing') {
+    if (this.tray.length >= TRAY_CAPACITY) {
       this.status = 'fail_full';
       audio.playFail();
       sdk.gameplayStop();
@@ -885,6 +913,7 @@ export class PlanetJamGame {
 
   /** @param {number} dt */
   update(dt) {
+    if (this.paused) return;
     this.time += dt;
 
     // 1. 倒计时与迷雾再生
@@ -956,6 +985,9 @@ export class PlanetJamGame {
     if (this.matchCheckTimer > 0) {
       this.matchCheckTimer -= dt;
       if (this.matchCheckTimer <= 0) this.resolveTrayMatches();
+    } else if (this.status === 'playing' && this.flights.length === 0 && this.getAliveCount() === 0) {
+      // 安全兜底：确保任何情况下清零都立即触发通关弹窗
+      this.checkWinOrFull();
     }
 
     // 4. 大山砸落动画
@@ -1036,7 +1068,7 @@ export class PlanetJamGame {
   }
 
   /**
-   * 绘制精致立体圆润物品徽章
+   * 绘制精致 2.5D 立体手绘矢量小物件（零 Emoji 字体依赖，iOS 100% 可见！）
    * @param {CanvasRenderingContext2D} ctx
    * @param {ItemId} itemId
    * @param {number} cx
@@ -1046,52 +1078,19 @@ export class PlanetJamGame {
    * @param {boolean} dimmed
    */
   drawItemToken(ctx, itemId, cx, cy, r, rot, dimmed) {
-    const def = ITEM_MAP[itemId];
-    if (!def) return;
+    const sprite = getItemSprite(itemId);
+    const sz = r * 2.45;
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(rot);
-
-    // 立体下投影
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
-    ctx.beginPath();
-    ctx.arc(0, 3.5, r, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 玉石圆润底座渐变
-    const g = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r * 1.05);
-    g.addColorStop(0, def.bgTop);
-    g.addColorStop(1, def.bgBot);
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 技能物品外圈金辉提示
-    ctx.strokeStyle = def.skill ? '#ffe066' : def.rim;
-    ctx.lineWidth = def.skill ? 2.6 : 1.8;
-    ctx.stroke();
-
-    // 大号高清图标
-    ctx.font = `${Math.round(r * 1.18)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(def.emoji, 0, 1);
-
-    // 顶部玻璃高光弧
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-    ctx.beginPath();
-    ctx.ellipse(-r * 0.18, -r * 0.44, r * 0.42, r * 0.18, -0.35, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 若被压住或迷雾覆盖，叠加柔和暗罩提示不可抓
     if (dimmed) {
-      ctx.fillStyle = 'rgba(8, 12, 32, 0.44)';
+      ctx.globalAlpha = 0.48;
+      ctx.fillStyle = 'rgba(6, 10, 26, 0.35)';
       ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
       ctx.fill();
     }
-
+    ctx.drawImage(sprite, -sz / 2, -sz / 2, sz, sz);
     ctx.restore();
   }
 
@@ -1229,20 +1228,18 @@ export class PlanetJamGame {
     }
   }
 
-  /** ⛰️ 大山从天而降砸碎迷雾特效 @param {CanvasRenderingContext2D} ctx */
+  /** ⛰️ 大山从天而降砸碎迷雾特效（使用手绘雪山 Sprite，零 Emoji 依赖） @param {CanvasRenderingContext2D} ctx */
   renderSmashAnim(ctx) {
     if (!this.smashAnim) return;
     const p = 1 - Math.max(0, this.smashAnim.timer / this.smashAnim.maxTimer);
-    const scale = p < 0.4 ? 3.2 - p * 4.5 : 1.4 - (p - 0.4) * 0.8;
+    const scale = p < 0.4 ? 2.6 - p * 3.4 : 1.24 - (p - 0.4) * 0.6;
     const alpha = p < 0.7 ? 1 : Math.max(0, 1 - (p - 0.7) / 0.3);
+    const sprite = getItemSprite('mountain');
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(this.smashAnim.targetX, this.smashAnim.targetY);
     ctx.scale(scale, scale);
-    ctx.font = '86px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('⛰️', 0, 0);
+    ctx.drawImage(sprite, -64, -64, 128, 128);
     ctx.restore();
   }
 

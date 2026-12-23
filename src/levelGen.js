@@ -9,7 +9,7 @@
  * - 每种物品总数严格为 3 的倍数！
  */
 
-import { NORMAL_ITEM_IDS, PLANETS } from './planets.js?v=3.0.0';
+import { NORMAL_ITEM_IDS, PLANETS } from './planets.js?v=3.0.1';
 
 /**
  * @typedef {import('./planets.js').PlanetId} PlanetId

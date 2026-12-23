@@ -3,11 +3,11 @@
  * 星控消消乐（Planet Jam）v3.0.0 入口 — 旋转星球抓万物版
  */
 
-import * as audio from './audio.js?v=3.0.0';
-import * as sdk from './sdk.js?v=3.0.0';
-import { PlanetJamGame } from './game.js?v=3.0.0';
-import { PLANET_MAP, PLANETS } from './planets.js?v=3.0.0';
-import { formatTime, renderRouteMap } from './mapView.js?v=3.0.0';
+import * as audio from './audio.js?v=3.0.1';
+import * as sdk from './sdk.js?v=3.0.1';
+import { PlanetJamGame } from './game.js?v=3.0.1';
+import { PLANET_MAP, PLANETS } from './planets.js?v=3.0.1';
+import { formatTime, renderRouteMap } from './mapView.js?v=3.0.1';
 
 /** @typedef {import('./planets.js').PlanetId} PlanetId */
 /** @typedef {import('./game.js').HudSnapshot} HudSnapshot */
@@ -69,6 +69,7 @@ const btnBackHome = mustEl('btn-back-home');
 const levelTitleEl = mustEl('level-title');
 const progressTextEl = mustEl('progress-text');
 const timerTextEl = mustEl('timer-text');
+const btnPause = mustEl('btn-pause');
 const btnRestart = mustEl('btn-restart');
 const btnSound = mustEl('btn-sound');
 const canvas = /** @type {HTMLCanvasElement} */ (mustEl('game-canvas'));
@@ -108,6 +109,11 @@ const failDescEl = mustEl('fail-desc');
 const btnReviveTray = mustEl('btn-revive-tray');
 const btnReviveTime = mustEl('btn-revive-time');
 const btnFailReplay = mustEl('btn-fail-replay');
+
+const pauseModal = mustEl('pause-modal');
+const btnPauseResume = mustEl('btn-pause-resume');
+const btnPauseRestart = mustEl('btn-pause-restart');
+const btnPauseHome = mustEl('btn-pause-home');
 
 const SKILL_META = {
   mountain: { emoji: '⛰️', label: '砸迷雾' },
@@ -163,6 +169,7 @@ function hideModals() {
   failModal.classList.add('hidden');
   codexModal.classList.add('hidden');
   discoveryModal.classList.add('hidden');
+  pauseModal.classList.add('hidden');
 }
 
 /** @param {HudSnapshot['skills']} skills */
@@ -301,11 +308,16 @@ function renderHome() {
     unlocked: save.unlocked,
     bestTimes: save.bestTimes,
     onSelectLevel: (lv) => startLevel(lv),
+    onLockedLevel: (lv) => {
+      audio.playBlocked();
+      showToast(`请先通关第 ${save.unlocked} 关，再解锁第 ${lv} 关！`);
+    },
   });
 }
 
 function showHome() {
   hideModals();
+  game.setPaused(false);
   game.setActive(false);
   playView.classList.add('hidden');
   homeView.classList.remove('hidden');
@@ -347,6 +359,22 @@ btnHomeSound.addEventListener('click', () => {
 btnSound.addEventListener('click', () => {
   audio.toggleMute();
   updateSoundIcons();
+});
+btnPause.addEventListener('click', () => {
+  if (game.status !== 'playing') return;
+  audio.playTap();
+  game.setPaused(true);
+  pauseModal.classList.remove('hidden');
+});
+btnPauseResume.addEventListener('click', () => {
+  audio.playTap();
+  pauseModal.classList.add('hidden');
+  game.setPaused(false);
+});
+btnPauseRestart.addEventListener('click', () => startLevel(game.level));
+btnPauseHome.addEventListener('click', () => {
+  audio.playTap();
+  showHome();
 });
 btnRestart.addEventListener('click', () => startLevel(game.level));
 

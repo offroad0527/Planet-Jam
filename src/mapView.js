@@ -5,13 +5,14 @@
  * - 节点直接使用高清 3D 实景天体图
  */
 
-import { PLANETS } from './planets.js?v=3.0.0';
+import { PLANETS } from './planets.js?v=3.0.1';
 
 /**
  * @typedef {{
  *   unlocked: number;
  *   bestTimes: Record<string, number>;
  *   onSelectLevel: (level: number) => void;
+ *   onLockedLevel?: (level: number) => void;
  * }} MapRenderOptions
  */
 
@@ -54,7 +55,7 @@ function seeded(seed) {
  * @param {MapRenderOptions} opts
  */
 export function renderRouteMap(scrollEl, canvasEl, opts) {
-  const { unlocked, bestTimes, onSelectLevel } = opts;
+  const { unlocked, bestTimes, onSelectLevel, onLockedLevel } = opts;
   const totalNodes = Math.max(20, unlocked + 12);
   const stepY = 86;
   const topPad = 94;
@@ -186,7 +187,6 @@ export function renderRouteMap(scrollEl, canvasEl, opts) {
     if (isCleared) btn.classList.add('cleared');
     if (isCurrent) btn.classList.add('current');
     if (isLocked) btn.classList.add('locked');
-    btn.disabled = isLocked;
 
     if (!isLocked) {
       const img = document.createElement('img');
@@ -204,6 +204,7 @@ export function renderRouteMap(scrollEl, canvasEl, opts) {
       btn.addEventListener('click', () => onSelectLevel(pt.level));
     } else {
       btn.innerHTML = `<span class="lock-glyph">${isBoss ? '👑' : '🔒'}</span><span class="lock-num">${pt.level}</span>`;
+      btn.addEventListener('click', () => onLockedLevel?.(pt.level));
     }
     wrap.appendChild(btn);
 

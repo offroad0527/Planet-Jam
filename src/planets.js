@@ -36,7 +36,7 @@ export const PLANETS = [
     name: '地球',
     enName: 'Earth',
     desc: '蔚蓝海洋、翠绿大陆与白色云带交织的生命家园。',
-    image: './assets/planets/earth.jpg?v=3.0.0',
+    image: './assets/planets/earth.jpg?v=3.0.1',
     glow: 'rgba(72, 178, 255, 0.72)',
   },
   {
@@ -44,7 +44,7 @@ export const PLANETS = [
     name: '火星',
     enName: 'Mars',
     desc: '铁红峡谷与白色极冠覆盖的荒漠行星。',
-    image: './assets/planets/mars.jpg?v=3.0.0',
+    image: './assets/planets/mars.jpg?v=3.0.1',
     glow: 'rgba(235, 98, 56, 0.72)',
   },
   {
@@ -52,7 +52,7 @@ export const PLANETS = [
     name: '土星',
     enName: 'Saturn',
     desc: '身披暖金云带与璀璨冰岩光环的星海舞者。',
-    image: './assets/planets/saturn.jpg?v=3.0.0',
+    image: './assets/planets/saturn.jpg?v=3.0.1',
     glow: 'rgba(242, 198, 112, 0.7)',
   },
   {
@@ -60,7 +60,7 @@ export const PLANETS = [
     name: '月球',
     enName: 'Moon',
     desc: '遍布古老环形山与静谧月海的银灰卫士。',
-    image: './assets/planets/moon.jpg?v=3.0.0',
+    image: './assets/planets/moon.jpg?v=3.0.1',
     glow: 'rgba(206, 218, 240, 0.65)',
   },
   {
@@ -68,7 +68,7 @@ export const PLANETS = [
     name: '木星',
     enName: 'Jupiter',
     desc: '条纹汹涌的巨无霸气态行星，大红斑永不平息。',
-    image: './assets/planets/jupiter.jpg?v=3.0.0',
+    image: './assets/planets/jupiter.jpg?v=3.0.1',
     glow: 'rgba(224, 146, 86, 0.7)',
   },
   {
@@ -76,7 +76,7 @@ export const PLANETS = [
     name: '海王星',
     enName: 'Neptune',
     desc: '太阳系最深邃的钴蓝风暴世界。',
-    image: './assets/planets/neptune.jpg?v=3.0.0',
+    image: './assets/planets/neptune.jpg?v=3.0.1',
     glow: 'rgba(66, 116, 255, 0.74)',
   },
   {
@@ -84,7 +84,7 @@ export const PLANETS = [
     name: '天王星',
     enName: 'Uranus',
     desc: '冰青色的淡雅气态巨人，携着竖倾细环静静滑行。',
-    image: './assets/planets/uranus.jpg?v=3.0.0',
+    image: './assets/planets/uranus.jpg?v=3.0.1',
     glow: 'rgba(116, 224, 232, 0.72)',
   },
   {
@@ -92,7 +92,7 @@ export const PLANETS = [
     name: '太阳',
     enName: 'Sun',
     desc: '熊熊燃烧的炽金恒星，灼热日冕照亮整片星河。',
-    image: './assets/planets/sun.jpg?v=3.0.0',
+    image: './assets/planets/sun.jpg?v=3.0.1',
     glow: 'rgba(255, 192, 48, 0.82)',
   },
   {
@@ -100,7 +100,7 @@ export const PLANETS = [
     name: '黑洞',
     enName: 'Black Hole',
     desc: '奇点吞噬光线的深空巨兽，紫金吸积盘缓缓旋转。',
-    image: './assets/planets/blackhole.jpg?v=3.0.0',
+    image: './assets/planets/blackhole.jpg?v=3.0.1',
     glow: 'rgba(182, 92, 255, 0.82)',
     special: 'blackhole',
   },
@@ -109,7 +109,7 @@ export const PLANETS = [
     name: '光体星球',
     enName: 'Prism Nova',
     desc: '七彩极光凝聚的传奇水晶星球，绽放璀璨棱镜光辉。',
-    image: './assets/planets/prism.jpg?v=3.0.0',
+    image: './assets/planets/prism.jpg?v=3.0.1',
     glow: 'rgba(255, 140, 232, 0.88)',
     special: 'prism',
   },

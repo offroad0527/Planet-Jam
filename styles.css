@@ -341,7 +341,11 @@ body[data-theme='hard'] .diff-tab.active {
   border: 1.5px solid rgba(180, 205, 255, 0.2);
   background: radial-gradient(circle at 35% 32%, #2a355c, #12172f);
   color: rgba(200, 212, 240, 0.48);
-  cursor: not-allowed;
+  cursor: pointer;
+}
+
+.pause-modal {
+  backdrop-filter: blur(12px);
 }
 
 .lock-glyph {
