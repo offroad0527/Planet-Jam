@@ -1,26 +1,23 @@
 // @ts-check
 /**
- * 星控消消乐（Planet Jam）v1.0.0 入口与双视图状态管理
- * - 视图一：S 型通天星河航线（3D 天体节点）
- * - 视图二：旋转晶格大星球 + 3+1 自动连射发射轨 + 解谜队列（限次道具）
- * - 3D 实景天体图鉴（10 颗）、首次解锁特写卡、通关结算徽章
+ * 星控消消乐（Planet Jam）v3.0.0 入口 — 旋转星球抓万物版
  */
 
-import * as audio from './audio.js?v=2.0.0';
-import * as sdk from './sdk.js?v=2.0.0';
-import { PlanetJamGame } from './game.js?v=2.0.0';
-import { PLANET_MAP, PLANETS } from './planets.js?v=2.0.0';
-import { formatTime, renderRouteMap } from './mapView.js?v=2.0.0';
+import * as audio from './audio.js?v=3.0.0';
+import * as sdk from './sdk.js?v=3.0.0';
+import { PlanetJamGame } from './game.js?v=3.0.0';
+import { PLANET_MAP, PLANETS } from './planets.js?v=3.0.0';
+import { formatTime, renderRouteMap } from './mapView.js?v=3.0.0';
 
-/** @typedef {import('./levelGen.js').GameMode} GameMode */
 /** @typedef {import('./planets.js').PlanetId} PlanetId */
 /** @typedef {import('./game.js').HudSnapshot} HudSnapshot */
 
-const SAVE_KEY = 'planet_jam_save_v3';
+const SAVE_KEY = 'planet_jam_save_v4';
 
 /**
  * @typedef {{
- *   modes: Record<GameMode, { unlocked: number; bestTimes: Record<string, number> }>;
+ *   unlocked: number;
+ *   bestTimes: Record<string, number>;
  *   discovered: PlanetId[];
  * }} SaveData
  */
@@ -28,29 +25,14 @@ const SAVE_KEY = 'planet_jam_save_v3';
 /** @returns {SaveData} */
 function loadSave() {
   /** @type {SaveData} */
-  const defaults = {
-    modes: {
-      easy: { unlocked: 1, bestTimes: {} },
-      medium: { unlocked: 1, bestTimes: {} },
-      hard: { unlocked: 1, bestTimes: {} },
-    },
-    discovered: [],
-  };
+  const defaults = { unlocked: 1, bestTimes: {}, discovered: [] };
   try {
     const raw = window.localStorage.getItem(SAVE_KEY);
     if (!raw) return defaults;
     const p = JSON.parse(raw);
-    /** @param {any} m */
-    const normMode = (m) => ({
-      unlocked: Math.max(1, Number(m?.unlocked) || 1),
-      bestTimes: m?.bestTimes && typeof m.bestTimes === 'object' ? m.bestTimes : {},
-    });
     return {
-      modes: {
-        easy: normMode(p?.modes?.easy),
-        medium: normMode(p?.modes?.medium),
-        hard: normMode(p?.modes?.hard),
-      },
+      unlocked: Math.max(1, Number(p?.unlocked) || 1),
+      bestTimes: p?.bestTimes && typeof p.bestTimes === 'object' ? p.bestTimes : {},
       discovered: Array.isArray(p?.discovered) ? p.discovered : [],
     };
   } catch {
@@ -78,12 +60,10 @@ const homeView = mustEl('home-view');
 const playView = mustEl('play-view');
 const routeScroll = mustEl('route-scroll');
 const routeCanvas = mustEl('route-canvas');
-const routeDescEl = mustEl('route-desc');
 const btnStartCurrent = mustEl('btn-start-current');
 const btnCodex = mustEl('btn-codex');
 const codexCountEl = mustEl('codex-count');
 const btnHomeSound = mustEl('btn-home-sound');
-const diffTabs = Array.from(document.querySelectorAll('.diff-tab'));
 
 const btnBackHome = mustEl('btn-back-home');
 const levelTitleEl = mustEl('level-title');
@@ -93,12 +73,11 @@ const btnRestart = mustEl('btn-restart');
 const btnSound = mustEl('btn-sound');
 const canvas = /** @type {HTMLCanvasElement} */ (mustEl('game-canvas'));
 
-const btnLaser = /** @type {HTMLButtonElement} */ (mustEl('btn-laser'));
-const tagLaser = mustEl('tag-laser');
-const btnShuffle = /** @type {HTMLButtonElement} */ (mustEl('btn-shuffle'));
-const tagShuffle = mustEl('tag-shuffle');
-const btnEject = /** @type {HTMLButtonElement} */ (mustEl('btn-eject'));
-const tagEject = mustEl('tag-eject');
+const skillSlotsEl = mustEl('skill-slots');
+const btnShake = /** @type {HTMLButtonElement} */ (mustEl('btn-shake'));
+const tagShake = mustEl('tag-shake');
+const btnUndo = /** @type {HTMLButtonElement} */ (mustEl('btn-undo'));
+const tagUndo = mustEl('tag-undo');
 
 const discoveryBannerEl = mustEl('discovery-banner');
 const toastEl = mustEl('toast');
@@ -122,23 +101,24 @@ const btnNextLevel = mustEl('btn-next-level');
 const btnWinHome = mustEl('btn-win-home');
 const btnWinReplay = mustEl('btn-win-replay');
 
-const deadlockModal = mustEl('deadlock-modal');
-const btnReviveRail = mustEl('btn-revive-rail');
-const btnReviveLaser = mustEl('btn-revive-laser');
-const btnReviveEject = mustEl('btn-revive-eject');
-const btnReviveReplay = mustEl('btn-revive-replay');
+const failModal = mustEl('fail-modal');
+const failEmojiEl = mustEl('fail-emoji');
+const failTitleEl = mustEl('fail-title');
+const failDescEl = mustEl('fail-desc');
+const btnReviveTray = mustEl('btn-revive-tray');
+const btnReviveTime = mustEl('btn-revive-time');
+const btnFailReplay = mustEl('btn-fail-replay');
 
-const MODE_META = {
-  easy: { label: '简单', desc: '3D 球面 36 格 · 3 碎成核轻松体验' },
-  medium: { label: '中等', desc: '3D 球面 50 格 · 迷雾/限制线/混沌星核' },
-  hard: { label: '困难', desc: '3D 球面 72 格 · 双核过载极限爆破' },
+const SKILL_META = {
+  mountain: { emoji: '⛰️', label: '砸迷雾' },
+  hourglass: { emoji: '⏳', label: '+30秒' },
+  rocket: { emoji: '🚀', label: '消一组' },
 };
 
 const save = loadSave();
-/** @type {GameMode} */
-let selectedMode = 'easy';
 /** @type {PlanetId | null} */
-let pendingDiscoveryAfterWin = null;
+let pendingDiscovery = null;
+let lastSkillKey = '';
 
 /** @type {number | null} */
 let toastTimer = null;
@@ -150,7 +130,7 @@ function showToast(msg) {
   toastTimer = window.setTimeout(() => {
     toastEl.classList.remove('show');
     toastTimer = null;
-  }, 1500);
+  }, 1600);
 }
 
 /** @type {number | null} */
@@ -163,15 +143,15 @@ function showBanner(text) {
   bannerTimer = window.setTimeout(() => {
     discoveryBannerEl.classList.remove('show');
     bannerTimer = null;
-  }, 1900);
+  }, 2400);
 }
 
 sdk.setSdkToastHandler(showToast);
 
 function updateSoundIcons() {
-  const glyph = audio.isMuted() ? '🔇' : '🔊';
-  btnSound.textContent = glyph;
-  btnHomeSound.textContent = glyph;
+  const g = audio.isMuted() ? '🔇' : '🔊';
+  btnSound.textContent = g;
+  btnHomeSound.textContent = g;
 }
 
 function updateCodexBadge() {
@@ -180,9 +160,33 @@ function updateCodexBadge() {
 
 function hideModals() {
   winModal.classList.add('hidden');
-  deadlockModal.classList.add('hidden');
+  failModal.classList.add('hidden');
   codexModal.classList.add('hidden');
   discoveryModal.classList.add('hidden');
+}
+
+/** @param {HudSnapshot['skills']} skills */
+function renderSkillSlots(skills) {
+  const key = skills.join(',');
+  if (key === lastSkillKey) return;
+  lastSkillKey = key;
+  skillSlotsEl.innerHTML = '';
+  for (let i = 0; i < 3; i++) {
+    const sk = skills[i];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    if (sk) {
+      const m = SKILL_META[sk];
+      btn.className = 'skill-slot ready';
+      btn.innerHTML = `<span class="skill-emoji">${m.emoji}</span><span class="skill-tag">${m.label}</span>`;
+      btn.addEventListener('click', () => game.useSkill(i));
+    } else {
+      btn.className = 'skill-slot';
+      btn.disabled = true;
+      btn.innerHTML = `<span class="skill-tag">空槽</span>`;
+    }
+    skillSlotsEl.appendChild(btn);
+  }
 }
 
 /** @param {PlanetId} planetId */
@@ -199,7 +203,7 @@ function showDiscoveryCard(planetId) {
 
 function openCodex() {
   audio.playTap();
-  codexSubtitleEl.textContent = `已点亮 ${save.discovered.length} / ${PLANETS.length} 颗 3D 天体（局内藏有 🌀 混沌星核）`;
+  codexSubtitleEl.textContent = `已点亮 ${save.discovered.length} / ${PLANETS.length} 颗 3D 立体天体`;
   codexGridEl.innerHTML = '';
   for (const p of PLANETS) {
     const unlocked = save.discovered.includes(p.id);
@@ -219,136 +223,84 @@ function openCodex() {
       orb.textContent = '?';
       item.appendChild(orb);
     }
-
     const name = document.createElement('div');
     name.className = 'codex-name';
     name.textContent = unlocked ? p.name : '未点亮';
     item.appendChild(name);
-
-    if (unlocked && p.special === 'prism') {
-      const tag = document.createElement('span');
-      tag.className = 'codex-badge prism';
-      tag.textContent = '彩虹炮';
-      item.appendChild(tag);
-    } else if (unlocked && p.special === 'blackhole') {
-      const tag = document.createElement('span');
-      tag.className = 'codex-badge blackhole';
-      tag.textContent = '暗物质';
-      item.appendChild(tag);
-    }
     codexGridEl.appendChild(item);
   }
   codexModal.classList.remove('hidden');
 }
 
-/**
- * 同步底部限次道具按钮与复活弹窗可用项（每关每项最多看广告 1 次）
- * @param {HudSnapshot} hud
- */
-function syncBoosterState(hud) {
-  const b = hud.boosterUsed;
-  btnLaser.disabled = b.laser;
-  btnLaser.classList.toggle('used', b.laser);
-  tagLaser.textContent = b.laser ? '已用完' : 'AD×1';
-
-  btnShuffle.disabled = b.shuffle;
-  btnShuffle.classList.toggle('used', b.shuffle);
-  tagShuffle.textContent = b.shuffle ? '已用完' : 'AD×1';
-
-  btnEject.disabled = b.eject;
-  btnEject.classList.toggle('used', b.eject);
-  tagEject.textContent = b.eject ? '已用完' : 'AD×1';
-
-  btnReviveRail.classList.toggle('hidden', b.unlockRail);
-  btnReviveLaser.classList.toggle('hidden', b.laser);
-  btnReviveEject.classList.toggle('hidden', b.eject);
-}
-
 /** @param {HudSnapshot} hud */
 function updateHud(hud) {
-  const label = MODE_META[hud.mode]?.label ?? '简单';
-  levelTitleEl.textContent = `${label} · 第 ${hud.level} 关`;
-  progressTextEl.textContent = `剩 ${hud.aliveTiles}`;
-  timerTextEl.textContent = formatTime(hud.elapsedSeconds);
-  syncBoosterState(hud);
+  const pDef = PLANET_MAP[hud.targetPlanetId];
+  levelTitleEl.textContent = `${hud.isBoss ? '👑 ' : ''}第 ${hud.level} 关 · ${pDef?.name ?? ''}`;
+  progressTextEl.textContent = `剩 ${hud.aliveItems}`;
+  timerTextEl.textContent = `⏱ ${formatTime(hud.timeLeft)}`;
+  timerTextEl.classList.toggle('urgent', hud.timeLeft <= 20 && hud.status === 'playing');
+
+  renderSkillSlots(hud.skills);
+
+  const b = hud.boosterUsed;
+  btnShake.disabled = b.shake;
+  btnShake.classList.toggle('used', b.shake);
+  tagShake.textContent = b.shake ? '已用完' : 'AD×1';
+
+  btnUndo.disabled = b.undo || !hud.canUndo;
+  btnUndo.classList.toggle('used', b.undo);
+  tagUndo.textContent = b.undo ? '已用完' : 'AD×1';
 }
 
 const game = new PlanetJamGame(canvas, {
   onHudChange: updateHud,
+  onBanner: showBanner,
   onToast: showToast,
-  onSpecialEvent: (type, detail) => {
-    const icon =
-      type === 'overload'
-        ? '🔥'
-        : type === 'chaos'
-          ? '🌀'
-          : type === 'prism'
-            ? '🌈'
-            : type === 'blackhole'
-              ? '🟣'
-              : type === 'synth'
-                ? '✨'
-                : '⚡';
-    showBanner(`${icon} ${detail}`);
-  },
   onWin: (hud) => {
-    const modeSave = save.modes[hud.mode];
     const key = String(hud.level);
-    const prevBest = modeSave.bestTimes[key];
-    if (!prevBest || hud.elapsedSeconds < prevBest) {
-      modeSave.bestTimes[key] = Math.max(1, hud.elapsedSeconds);
+    const prev = save.bestTimes[key];
+    if (!prev || hud.elapsedSeconds < prev) {
+      save.bestTimes[key] = Math.max(1, hud.elapsedSeconds);
     }
-    modeSave.unlocked = Math.max(modeSave.unlocked, hud.level + 1);
+    save.unlocked = Math.max(save.unlocked, hud.level + 1);
 
     const pid = hud.targetPlanetId;
     const def = PLANET_MAP[pid] ?? PLANETS[0];
-    const isFirstUnlock = !save.discovered.includes(pid);
-    if (isFirstUnlock) {
+    if (!save.discovered.includes(pid)) {
       save.discovered.push(pid);
-      pendingDiscoveryAfterWin = pid;
+      pendingDiscovery = pid;
     } else {
-      pendingDiscoveryAfterWin = null;
+      pendingDiscovery = null;
     }
     persistSave(save);
     updateCodexBadge();
 
     winPlanetImgEl.src = def.image;
     winPlanetImgEl.alt = def.name;
-    winSummaryEl.textContent = `${def.name}已爆破 · 用时 ${formatTime(hud.elapsedSeconds)} · 最高连击 ×${hud.maxCombo}`;
-    if (pendingDiscoveryAfterWin) {
-      showDiscoveryCard(pendingDiscoveryAfterWin);
-    } else {
-      winModal.classList.remove('hidden');
-    }
+    winSummaryEl.textContent = `用时 ${formatTime(hud.elapsedSeconds)} · 最高连击 ×${hud.maxCombo}`;
+    if (pendingDiscovery) showDiscoveryCard(pendingDiscovery);
+    else winModal.classList.remove('hidden');
   },
-  onDeadlock: () => {
-    deadlockModal.classList.remove('hidden');
+  onFail: (hud) => {
+    const isTime = hud.status === 'fail_time';
+    failEmojiEl.textContent = isTime ? '⏰' : '🧺';
+    failTitleEl.textContent = isTime ? '倒计时结束' : '抓取槽已满';
+    failDescEl.textContent = isTime
+      ? '差一点点就能清空啦！（每关限复活 1 次）'
+      : '7 格槽位已满无法合成（每关限复活 1 次）';
+    btnReviveTray.classList.toggle('hidden', isTime || hud.boosterUsed.reviveTray);
+    btnReviveTime.classList.toggle('hidden', !isTime || hud.boosterUsed.reviveTime);
+    failModal.classList.remove('hidden');
   },
-});
-
-btnDiscOk.addEventListener('click', () => {
-  audio.playTap();
-  discoveryModal.classList.add('hidden');
-  if (pendingDiscoveryAfterWin) {
-    pendingDiscoveryAfterWin = null;
-    winModal.classList.remove('hidden');
-  }
 });
 
 function renderHome() {
-  document.body.setAttribute('data-theme', selectedMode);
-  diffTabs.forEach((tab) => {
-    tab.classList.toggle('active', tab.getAttribute('data-mode') === selectedMode);
-  });
-  routeDescEl.textContent = MODE_META[selectedMode].desc;
-  const modeSave = save.modes[selectedMode];
-  btnStartCurrent.textContent = `🚀 开始第 ${modeSave.unlocked} 关`;
+  btnStartCurrent.textContent = `🚀 开始第 ${save.unlocked} 关`;
   updateCodexBadge();
   renderRouteMap(routeScroll, routeCanvas, {
-    mode: selectedMode,
-    unlocked: modeSave.unlocked,
-    bestTimes: modeSave.bestTimes,
-    onSelectLevel: (lv) => startLevel(selectedMode, lv),
+    unlocked: save.unlocked,
+    bestTimes: save.bestTimes,
+    onSelectLevel: (lv) => startLevel(lv),
   });
 }
 
@@ -360,33 +312,29 @@ function showHome() {
   renderHome();
 }
 
-/**
- * @param {GameMode} mode
- * @param {number} level
- */
-function startLevel(mode, level) {
+/** @param {number} level */
+function startLevel(level) {
   audio.playTap();
-  selectedMode = mode;
-  document.body.setAttribute('data-theme', mode);
+  lastSkillKey = '';
   hideModals();
   homeView.classList.add('hidden');
   playView.classList.remove('hidden');
-  game.loadLevel(mode, level);
+  game.loadLevel(level);
 }
 
-diffTabs.forEach((tab) => {
-  tab.addEventListener('click', () => {
-    audio.playTap();
-    selectedMode = /** @type {GameMode} */ (tab.getAttribute('data-mode') || 'easy');
-    renderHome();
-  });
-});
-
-btnStartCurrent.addEventListener('click', () => startLevel(selectedMode, save.modes[selectedMode].unlocked));
+btnStartCurrent.addEventListener('click', () => startLevel(save.unlocked));
 btnCodex.addEventListener('click', openCodex);
 btnCodexClose.addEventListener('click', () => {
   audio.playTap();
   codexModal.classList.add('hidden');
+});
+btnDiscOk.addEventListener('click', () => {
+  audio.playTap();
+  discoveryModal.classList.add('hidden');
+  if (pendingDiscovery) {
+    pendingDiscovery = null;
+    winModal.classList.remove('hidden');
+  }
 });
 btnBackHome.addEventListener('click', () => {
   audio.playTap();
@@ -400,32 +348,27 @@ btnSound.addEventListener('click', () => {
   audio.toggleMute();
   updateSoundIcons();
 });
-btnRestart.addEventListener('click', () => startLevel(game.mode, game.level));
+btnRestart.addEventListener('click', () => startLevel(game.level));
 
-btnLaser.addEventListener('click', () => game.useLaser());
-btnShuffle.addEventListener('click', () => game.useShuffle());
-btnEject.addEventListener('click', () => game.useEject());
+btnShake.addEventListener('click', () => game.useShake());
+btnUndo.addEventListener('click', () => game.useUndo());
 
-btnNextLevel.addEventListener('click', () => startLevel(game.mode, game.level + 1));
+btnNextLevel.addEventListener('click', () => startLevel(game.level + 1));
 btnWinHome.addEventListener('click', () => {
   audio.playTap();
   showHome();
 });
-btnWinReplay.addEventListener('click', () => startLevel(game.mode, game.level));
+btnWinReplay.addEventListener('click', () => startLevel(game.level));
 
-btnReviveRail.addEventListener('click', async () => {
-  const ok = await game.unlockRailSlot();
+btnReviveTray.addEventListener('click', async () => {
+  const ok = await game.reviveClearThree();
   if (ok) hideModals();
 });
-btnReviveLaser.addEventListener('click', async () => {
-  const ok = await game.useLaser();
+btnReviveTime.addEventListener('click', async () => {
+  const ok = await game.reviveAddTime();
   if (ok) hideModals();
 });
-btnReviveEject.addEventListener('click', async () => {
-  const ok = await game.useEject();
-  if (ok) hideModals();
-});
-btnReviveReplay.addEventListener('click', () => startLevel(game.mode, game.level));
+btnFailReplay.addEventListener('click', () => startLevel(game.level));
 
 updateSoundIcons();
 sdk.init().finally(() => {

@@ -7,20 +7,20 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <title>星控消消乐 · Planet Jam</title>
-    <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=2.0.0" />
-    <link rel="shortcut icon" type="image/png" href="./assets/apple-touch-icon.png?v=2.0.0" />
-    <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=2.0.0" />
-    <link rel="manifest" href="./manifest.webmanifest?v=2.0.0" />
-    <link rel="stylesheet" href="./styles.css?v=2.0.0" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=3.0.0" />
+    <link rel="shortcut icon" type="image/png" href="./assets/apple-touch-icon.png?v=3.0.0" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=3.0.0" />
+    <link rel="manifest" href="./manifest.webmanifest?v=3.0.0" />
+    <link rel="stylesheet" href="./styles.css?v=3.0.0" />
   </head>
   <body data-theme="easy">
-    <!-- 视图一：通天星河航线（选关主页） -->
+    <!-- 视图一：唯一单线 S 型通天星河航线 -->
     <div id="home-view" class="view home-view">
       <header class="home-header">
         <div class="brand-group">
           <img
             class="brand-icon"
-            src="./assets/icon-96.png?v=2.0.0"
+            src="./assets/icon-96.png?v=3.0.0"
             width="40"
             height="40"
             style="width:40px;height:40px;border-radius:11px;object-fit:cover;flex-shrink:0;"
@@ -28,11 +28,11 @@
           />
           <div class="brand-text">
             <div class="brand-title">星控消消乐</div>
-            <div class="brand-sub">Planet Jam · v2.0.0</div>
+            <div class="brand-sub">Planet Jam · v3.0.0</div>
           </div>
         </div>
         <div class="home-actions">
-          <button id="btn-codex" class="pill-btn" type="button" title="星球图鉴">
+          <button id="btn-codex" class="pill-btn" type="button" title="3D 天体图鉴">
             <span>🪐</span>
             <span id="codex-count">0/10</span>
           </button>
@@ -42,13 +42,7 @@
         </div>
       </header>
 
-      <nav class="difficulty-tabs" aria-label="选择难度">
-        <button class="diff-tab active" type="button" data-mode="easy">简单</button>
-        <button class="diff-tab" type="button" data-mode="medium">中等</button>
-        <button class="diff-tab" type="button" data-mode="hard">困难</button>
-      </nav>
-
-      <div id="route-desc" class="route-desc">3D 立体晶格球 · 3碎成核 / 双核过载</div>
+      <div class="route-desc">旋转星球抓万物 · 3 个相同消除 · 合成 ⛰️/⏳/🚀 反砸星球</div>
 
       <div id="route-scroll" class="route-scroll">
         <div id="route-canvas" class="route-canvas"></div>
@@ -61,15 +55,15 @@
       </div>
     </div>
 
-    <!-- 视图二：局内游玩页面（排版 A：上=旋转晶格大星球 / 中=3+1发射轨 / 下=解谜队列） -->
+    <!-- 视图二：局内游玩（上方超大旋转星球 + 7格抓取槽 + 底部技能背包 & 2限次道具） -->
     <div id="play-view" class="view play-view hidden">
       <header class="top-bar">
         <div class="top-row">
           <button id="btn-back-home" class="back-btn" type="button" title="返回航线">← 航线</button>
           <div class="level-info">
-            <span id="level-title" class="level-title">简单 · 第 1 关</span>
-            <span id="progress-text" class="progress-text">剩 48</span>
-            <span id="timer-text" class="timer-text">00:00</span>
+            <span id="level-title" class="level-title">第 1 关 · 地球</span>
+            <span id="progress-text" class="progress-text">剩 18</span>
+            <span id="timer-text" class="timer-text">⏱ 01:30</span>
           </div>
           <div class="top-actions">
             <button id="btn-restart" class="icon-btn" type="button" title="重玩本关" aria-label="重玩本关">
@@ -86,35 +80,36 @@
         <canvas id="game-canvas"></canvas>
       </main>
 
-      <!-- 底部 3 个激励道具按钮（每关各限用 1 次） -->
-      <footer class="booster-bar">
-        <button id="btn-laser" class="booster-btn" type="button">
-          <span class="booster-icon">🌈</span>
-          <span class="booster-label">彩虹激光</span>
-          <span id="tag-laser" class="booster-tag">AD×1</span>
-        </button>
-        <button id="btn-shuffle" class="booster-btn" type="button">
-          <span class="booster-icon">🔀</span>
-          <span class="booster-label">重排队列</span>
-          <span id="tag-shuffle" class="booster-tag">AD×1</span>
-        </button>
-        <button id="btn-eject" class="booster-btn" type="button">
-          <span class="booster-icon">⚡</span>
-          <span class="booster-label">清空轨位</span>
-          <span id="tag-eject" class="booster-tag">AD×1</span>
-        </button>
+      <!-- 底部操作栏：左 3 格主动技能背包 + 右 2 个限 1 次广告道具 -->
+      <footer class="bottom-dock">
+        <div class="skill-pack" aria-label="技能背包">
+          <div class="dock-label">技能背包（合成后点用）</div>
+          <div id="skill-slots" class="skill-slots"></div>
+        </div>
+        <div class="ad-tools">
+          <button id="btn-shake" class="tool-btn" type="button">
+            <span>🫨</span>
+            <span class="tool-name">摇散</span>
+            <span id="tag-shake" class="booster-tag">AD×1</span>
+          </button>
+          <button id="btn-undo" class="tool-btn" type="button">
+            <span>↩️</span>
+            <span class="tool-name">撤回</span>
+            <span id="tag-undo" class="booster-tag">AD×1</span>
+          </button>
+        </div>
       </footer>
     </div>
 
     <div id="discovery-banner" class="discovery-banner" aria-live="polite"></div>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <!-- 首次点亮新天体 3D 实景特写弹窗 -->
+    <!-- 首次点亮 3D 天体档案卡 -->
     <div id="discovery-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="disc-title">
-      <div class="modal-card discovery-card">
+      <div class="modal-card">
         <div class="discovery-kicker">✨ 解锁 3D 天体档案 ✨</div>
         <div class="discovery-img-wrap">
-          <img id="disc-img" class="disc-planet-img" src="./assets/planets/earth.jpg?v=2.0.0" alt="新星球" />
+          <img id="disc-img" class="disc-planet-img" src="./assets/planets/earth.jpg?v=3.0.0" alt="新星球" />
         </div>
         <h2 id="disc-title" class="modal-title">地球</h2>
         <div id="disc-en" class="disc-en">Earth</div>
@@ -123,47 +118,46 @@
       </div>
     </div>
 
-    <!-- 精美 3D 立体天体图鉴弹窗 -->
+    <!-- 3D 立体天体图鉴弹窗 -->
     <div id="codex-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="codex-title">
       <div class="modal-card codex-card">
         <h2 id="codex-title" class="modal-title">🪐 3D 天体图鉴</h2>
-        <p id="codex-subtitle" class="modal-desc">已点亮 0 / 10 颗经典天体（局内藏有 🌀 混沌星核彩蛋）</p>
+        <p id="codex-subtitle" class="modal-desc">已点亮 0 / 10 颗经典天体</p>
         <div id="codex-grid" class="codex-grid"></div>
         <button id="btn-codex-close" class="secondary-btn" type="button">关闭</button>
       </div>
     </div>
 
-    <!-- 胜利结算弹窗 -->
+    <!-- 通关胜利弹窗 -->
     <div id="win-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="win-title">
       <div class="modal-card">
         <div class="win-img-wrap">
-          <img id="win-planet-img" class="win-planet-img" src="./assets/planets/earth.jpg?v=2.0.0" alt="通关天体" />
+          <img id="win-planet-img" class="win-planet-img" src="./assets/planets/earth.jpg?v=3.0.0" alt="通关天体" />
         </div>
-        <h2 id="win-title" class="modal-title">星核爆破成功！</h2>
-        <p id="win-summary" class="modal-desc">已完成本关晶格拆解</p>
+        <h2 id="win-title" class="modal-title">星球已清空！</h2>
+        <p id="win-summary" class="modal-desc">通关耗时与最高连击</p>
         <div class="modal-actions">
-          <button id="btn-next-level" class="primary-btn" type="button">挑战下一颗星球</button>
+          <button id="btn-next-level" class="primary-btn" type="button">前往下一关</button>
           <button id="btn-win-home" class="accent-btn" type="button">返回通天航线</button>
           <button id="btn-win-replay" class="secondary-btn" type="button">再玩一次</button>
         </div>
       </div>
     </div>
 
-    <!-- 复活 / 卡死弹窗（严格隐藏已用完的 1 次性广告项） -->
-    <div id="deadlock-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="deadlock-title">
+    <!-- 失败 / 复活弹窗（限 1 次） -->
+    <div id="fail-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="fail-title">
       <div class="modal-card">
-        <div class="modal-emoji">⚠️</div>
-        <h2 id="deadlock-title" class="modal-title">发射轨已堵塞</h2>
-        <p class="modal-desc">当前发射轨上的球核在整圈都找不到可击目标（每项救场每关限 1 次）：</p>
+        <div id="fail-emoji" class="modal-emoji">⏰</div>
+        <h2 id="fail-title" class="modal-title">时间到啦</h2>
+        <p id="fail-desc" class="modal-desc">每项复活机会每关仅限 1 次：</p>
         <div class="modal-actions">
-          <button id="btn-revive-rail" class="primary-btn" type="button">看广告解锁第 4 发射轨（限1次）</button>
-          <button id="btn-revive-laser" class="accent-btn" type="button">看广告发射彩虹激光（限1次）</button>
-          <button id="btn-revive-eject" class="accent-btn" type="button">看广告清空 1 个轨位（限1次）</button>
-          <button id="btn-revive-replay" class="secondary-btn" type="button">重新挑战本关</button>
+          <button id="btn-revive-tray" class="primary-btn" type="button">看广告退回 3 件物品（限1次）</button>
+          <button id="btn-revive-time" class="primary-btn" type="button">看广告加时 +30 秒（限1次）</button>
+          <button id="btn-fail-replay" class="secondary-btn" type="button">重新挑战本关</button>
         </div>
       </div>
     </div>
 
-    <script type="module" src="./src/main.js?v=2.0.0"></script>
+    <script type="module" src="./src/main.js?v=3.0.0"></script>
   </body>
 </html>
