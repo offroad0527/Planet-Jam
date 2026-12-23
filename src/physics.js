@@ -1,9 +1,9 @@
 // @ts-check
 /**
- * 滚筒重力滑落 + 分层锁底物理引擎（星控消消乐 · Planet Jam v4.0.0）
- * - 只有最上面 1~2 个活跃层（layer >= activeMinLayer）会随重力滑落、响应旋转摩擦和摇晃
- * - 深埋的底层（layer < activeMinLayer）稳稳锁在下面，用力摇都不会甩飞全部！
- * - 上层抓走变稀疏后，下一层自然解锁并弹一下浮出，还原《抓大鹅》逐层剥开的爽感
+ * 滚筒重力滑落 + 分层锁底物理引擎（星控消消乐 · Planet Jam v4.1.0）
+ * - 深埋底层与星球 1:1 绑定自转，稳稳嵌在球面上绝不甩飞
+ * - 最上面 1~2 个活跃层（layer >= activeMinLayer）随星球公转带动（88% 转速），
+ *   同时叠加柔和向下重力与碗壁滚落碰撞，边转边滚不塌死在底边！
  */
 
 /** @typedef {import('./levelGen.js').PlanetItem} PlanetItem */
@@ -29,7 +29,7 @@ export function getActiveMinLayer(items) {
   for (const it of items) {
     if (it.alive && it.layer === maxLayer) topCount++;
   }
-  return topCount <= 5 ? Math.max(0, maxLayer - 2) : Math.max(0, maxLayer - 1);
+  return topCount <= 8 ? Math.max(0, maxLayer - 2) : Math.max(0, maxLayer - 1);
 }
 
 /**
@@ -59,8 +59,12 @@ export function stepTumblerPhysics(items, dt, spinVel, prevActiveMin) {
 
   /** @type {PlanetItem[]} */
   const active = [];
-  const cosB = Math.cos(spinVel * 0.32 * dt);
-  const sinB = Math.sin(spinVel * 0.32 * dt);
+  const dB = spinVel * dt;
+  const cosB = Math.cos(dB);
+  const sinB = Math.sin(dB);
+  const dA = spinVel * 0.88 * dt;
+  const cosA = Math.cos(dA);
+  const sinA = Math.sin(dA);
 
   for (const it of items) {
     if (!it.alive) continue;
@@ -68,11 +72,12 @@ export function stepTumblerPhysics(items, dt, spinVel, prevActiveMin) {
     if (it.unlockPop > 0) it.unlockPop = Math.max(0, it.unlockPop - dt * 3.5);
 
     if (it.layer < activeMin) {
-      // 深埋层：被压实锁定，仅极缓慢跟随星球公转，绝不甩飞
+      // 深埋层：1:1 跟随星球一起自转，稳稳嵌在星球表面绝不脱节
       const rx = it.x * cosB - it.y * sinB;
       const ry = it.x * sinB + it.y * cosB;
       it.x = rx;
       it.y = ry;
+      it.rot += dB * 0.65;
       it.vx = 0;
       it.vy = 0;
       it.vRot = 0;
@@ -81,16 +86,19 @@ export function stepTumblerPhysics(items, dt, spinVel, prevActiveMin) {
     active.push(it);
   }
 
-  const damp = Math.pow(0.16, dt);
-  const maxR = 0.8;
+  const damp = Math.pow(0.14, dt);
+  const maxR = 0.81;
 
   for (const it of active) {
-    // 1. 向下自然重力 + 轻微向星球底碗中心收敛感
-    it.vy += 0.52 * dt;
+    // 1. 先跟随星球同步公转（88% 转速），整堆 3D 物件明显随星球转动！
+    const rx = it.x * cosA - it.y * sinA;
+    const ry = it.x * sinA + it.y * cosA;
+    it.x = rx;
+    it.y = ry;
+    it.rot += dA * 0.45;
 
-    // 2. 星球转动切向摩擦拖拽：转动星球时玩具会被微微带起再滚落
-    it.vx += (-it.y * spinVel * 0.62) * dt;
-    it.vy += (it.x * spinVel * 0.62) * dt;
+    // 2. 柔和向下重力：转到上半球的物件自然顺势往下滚落，不会全塌死在底边
+    it.vy += 0.19 * dt;
 
     it.x += it.vx * dt;
     it.y += it.vy * dt;
@@ -114,8 +122,8 @@ export function stepTumblerPhysics(items, dt, spinVel, prevActiveMin) {
       it.y = ny * maxR;
       const vn = it.vx * nx + it.vy * ny;
       if (vn > 0) {
-        it.vx -= 1.38 * vn * nx;
-        it.vy -= 1.38 * vn * ny;
+        it.vx -= 1.35 * vn * nx;
+        it.vy -= 1.35 * vn * ny;
       }
       const vt = -it.vx * ny + it.vy * nx;
       it.vRot += vt * 0.65 * dt;
@@ -123,7 +131,7 @@ export function stepTumblerPhysics(items, dt, spinVel, prevActiveMin) {
   }
 
   // 4. 活跃层之间柔和碰撞推挤（防止全部塌成一团死角）
-  const minSep = active.length >= 34 ? 0.172 : 0.202;
+  const minSep = active.length >= 48 ? 0.145 : active.length >= 30 ? 0.168 : 0.198;
   for (let i = 0; i < active.length; i++) {
     const a = active[i];
     for (let j = i + 1; j < active.length; j++) {
@@ -160,11 +168,19 @@ export function stepTumblerPhysics(items, dt, spinVel, prevActiveMin) {
  */
 export function applyDragSwirl(items, deltaAngle, activeMin) {
   const clamped = Math.max(-0.35, Math.min(0.35, deltaAngle));
+  const dA = clamped * 0.92;
+  const cos = Math.cos(dA);
+  const sin = Math.sin(dA);
   for (const it of items) {
     if (!it.alive || it.layer < activeMin) continue;
-    it.vx += (-it.y * clamped * 6.5);
-    it.vy += (it.x * clamped * 6.5);
-    it.vRot += clamped * 3.8;
+    const rx = it.x * cos - it.y * sin;
+    const ry = it.x * sin + it.y * cos;
+    it.x = rx;
+    it.y = ry;
+    it.rot += clamped * 0.55;
+    it.vx += (-it.y * clamped * 2.2);
+    it.vy += (it.x * clamped * 2.2);
+    it.vRot += clamped * 2.2;
   }
 }
 

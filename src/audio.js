@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * 零外链素材 Web Audio API 程序化音效模块（星控消消乐 · Planet Jam v4.0.0）
+ * 零外链素材 Web Audio API 程序化音效模块（星控消消乐 · Planet Jam v4.1.0）
  */
 
 const MUTE_KEY = 'planet_jam_muted';

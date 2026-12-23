@@ -5,8 +5,8 @@
  *   极寒冰封壳、星尘盲盒（纯 ASCII '?' 避免 iOS 豆腐块）、纯紫星云迷雾、7格槽、技能动画与特效
  */
 
-import { ITEM_MAP, PLANET_MAP } from './planets.js?v=4.0.0';
-import { getItemSprite } from './itemSprites.js?v=4.0.0';
+import { ITEM_MAP, PLANET_MAP } from './planets.js?v=4.1.0';
+import { getItemSprite } from './itemSprites.js?v=4.1.0';
 
 /** @typedef {import('./planets.js').ItemId} ItemId */
 /** @typedef {import('./levelGen.js').PlanetItem} PlanetItem */
@@ -149,8 +149,8 @@ function drawItemToken(ctx, game, itemId, cx, cy, r, rot, dimmed, frozen = false
     return;
   }
 
-  if (lockedDeep) ctx.globalAlpha = 0.34;
-  else if (dimmed) ctx.globalAlpha = 0.58;
+  if (lockedDeep) ctx.globalAlpha = 0.52;
+  else if (dimmed) ctx.globalAlpha = 0.64;
 
   if (hasImg) {
     ctx.drawImage(img, -sz / 2, -sz / 2, sz, sz);
@@ -289,7 +289,7 @@ function renderPlanetStage(ctx, game, layout) {
     const lockedDeep = it.layer < game.activeMinLayer;
     const covered = !lockedDeep && game.isCoveredByUpperItem(it);
     const popScale = it.unlockPop > 0 ? 1 + Math.sin(it.unlockPop * Math.PI) * 0.16 : 1;
-    const depthScale = lockedDeep ? 0.86 : 1;
+    const depthScale = lockedDeep ? 0.9 : 1;
     drawItemToken(
       ctx,
       game,

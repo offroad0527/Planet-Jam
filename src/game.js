@@ -7,13 +7,13 @@
  * - renderer.js：纯绘制渲染层
  */
 
-import * as audio from './audio.js?v=4.0.0';
-import * as sdk from './sdk.js?v=4.0.0';
-import { ITEMS, ITEM_MAP, PLANET_MAP } from './planets.js?v=4.0.0';
-import { generateLevel } from './levelGen.js?v=4.0.0';
-import { applyActiveShake, applyDragSwirl, getActiveMinLayer, stepTumblerPhysics } from './physics.js?v=4.0.0';
-import { executeSkillEffect } from './skills.js?v=4.0.0';
-import { renderFrame } from './renderer.js?v=4.0.0';
+import * as audio from './audio.js?v=4.1.0';
+import * as sdk from './sdk.js?v=4.1.0';
+import { ITEMS, ITEM_MAP, PLANET_MAP } from './planets.js?v=4.1.0';
+import { generateLevel } from './levelGen.js?v=4.1.0';
+import { applyActiveShake, applyDragSwirl, getActiveMinLayer, stepTumblerPhysics } from './physics.js?v=4.1.0';
+import { executeSkillEffect } from './skills.js?v=4.1.0';
+import { renderFrame } from './renderer.js?v=4.1.0';
 
 /**
  * @typedef {import('./planets.js').PlanetId} PlanetId
@@ -151,7 +151,7 @@ export class PlanetJamGame {
     let img = this.imgCache.get(pid);
     if (!img) {
       img = new Image();
-      img.src = PLANET_MAP[pid]?.image ?? './assets/planets/earth.jpg?v=4.0.0';
+      img.src = PLANET_MAP[pid]?.image ?? './assets/planets/earth.jpg?v=4.1.0';
       this.imgCache.set(pid, img);
     }
     return img;
@@ -162,7 +162,7 @@ export class PlanetJamGame {
     let img = this.itemImgCache.get(itemId);
     if (!img) {
       img = new Image();
-      img.src = ITEM_MAP[itemId]?.image ?? `./assets/items/${itemId}.png?v=4.0.0`;
+      img.src = ITEM_MAP[itemId]?.image ?? `./assets/items/${itemId}.png?v=4.1.0`;
       this.itemImgCache.set(itemId, img);
     }
     return img;
@@ -210,8 +210,8 @@ export class PlanetJamGame {
     const planetCy = 4 + planetAreaH * 0.51;
     const planetR = Math.max(106, Math.min((w - padX * 2) * 0.47, planetAreaH * 0.46));
     const total = this.config?.totalItems ?? 18;
-    const ratio = total >= 84 ? 0.118 : total >= 60 ? 0.128 : 0.142;
-    const itemR = Math.max(15, Math.min(25, planetR * ratio));
+    const ratio = total >= 140 ? 0.106 : total >= 96 ? 0.114 : total >= 60 ? 0.126 : 0.142;
+    const itemR = Math.max(14, Math.min(24, planetR * ratio));
 
     return {
       planet: { cx: planetCx, cy: planetCy, r: planetR },
@@ -340,7 +340,7 @@ export class PlanetJamGame {
   /** @param {PlanetItem} target */
   isCoveredByUpperItem(target) {
     const tPos = this.getItemWorldPos(target);
-    const minDist = this.getLayout().itemR * 1.02;
+    const minDist = this.getLayout().itemR * 0.94;
     for (const other of this.items) {
       if (!other.alive || other.uid === target.uid) continue;
       if (other.layer <= target.layer) continue;

@@ -1,17 +1,18 @@
 // @ts-check
 /**
- * 4 套穿插星域玩法 + 递进高难关卡生成器（星控消消乐 · Planet Jam v4.0.0）
- * - 第 1~4 关：轻松入门（18~48 件，2~3 层）
- * - 第 5 关：迷雾星云首秀（星云迷雾 + ⛰️大山，57 件）
- * - 第 6~9 关：极寒冰封星域（冻结冰壳 + 🔥太阳火球，66~84 件，4 层）
- * - 第 10 关 Boss：超难混合（99 件，5 层，迷雾 + 冰封双障碍）
- * - 第 11~14 关：暗影盲盒星域（星尘盲盒 + ⚡电磁脉冲，75~90 件）
- * - 第 15 关：冰封 + 盲盒双障碍（96 件，5 层）
- * - 第 20 关+：引力双子锁链（必须两个物品同时抓起 + ⚡电磁断链，105~114 件，5 层）
+ * 4 套穿插星域玩法 + 满盘高难关卡生成器（星控消消乐 · Planet Jam v4.1.0）
+ * - 取消第 10 关后数量回落，持续拉升至 132~198 件满盘堆叠：
+ *   - 第 1~2 关：24~36 件（2 层，教学）
+ *   - 第 3~5 关：54~78 件（3~4 层，第 5 关迷雾+大山首秀）
+ *   - 第 6~9 关：90~126 件（5 层，极寒冰封+火球）
+ *   - 第 10 关 Boss：138 件（6 层，迷雾+冰封）
+ *   - 第 11~14 关：132~159 件（6 层，暗影盲盒+电磁脉冲）
+ *   - 第 15~19 关：156~171 件（6 层，混合星域）
+ *   - 第 20 关+ Boss：180~198 件（6~7 层，引力双子锁链+混合）
  * - 每种物品总数严格为 3 的倍数！
  */
 
-import { PLANETS, SECTOR_ITEMS } from './planets.js?v=4.0.0';
+import { PLANETS, SECTOR_ITEMS } from './planets.js?v=4.1.0';
 
 /**
  * @typedef {import('./planets.js').PlanetId} PlanetId
@@ -20,21 +21,21 @@ import { PLANETS, SECTOR_ITEMS } from './planets.js?v=4.0.0';
  * @typedef {{
  *   uid: number;
  *   itemId: ItemId;
- *   x: number;        // 屏幕空间相对星球中心归一化坐标（滚筒物理直接驱动）
+ *   x: number;
  *   y: number;
  *   vx: number;
  *   vy: number;
- *   layer: number;    // 0=最底层, 越大越靠上层
+ *   layer: number;
  *   rot: number;
  *   vRot: number;
  *   scale: number;
  *   alive: boolean;
  *   shakeTime: number;
- *   frozen: boolean;    // 🧊 冰封壳
- *   mystery: boolean;   // ❓ 星尘盲盒
- *   shakeHits: number;  // 摇晃震击计数（>=2 自动爆开盲盒）
- *   pairId: number;     // ⛓️ 引力双子锁链 ID（0=无锁链）
- *   unlockPop: number;  // 从底层解锁时的弹性放大动画进度
+ *   frozen: boolean;
+ *   mystery: boolean;
+ *   shakeHits: number;
+ *   pairId: number;
+ *   unlockPop: number;
  * }} PlanetItem
  * @typedef {{
  *   id: number;
@@ -105,7 +106,7 @@ function shuffle(arr, rng) {
 }
 
 /**
- * 获取各关卡的玩法套组、难度曲线与新玩法教学弹窗
+ * 获取各关卡玩法套组、难度曲线与新玩法教学弹窗
  * @param {number} level
  * @returns {LevelConfig}
  */
@@ -117,12 +118,12 @@ export function getLevelConfig(level) {
   const seed = (lv * 2654435761 + 9127) >>> 0;
 
   if (lv <= 4) {
-    const timeMap = [0, 95, 105, 115, 120];
+    const timeMap = [0, 95, 110, 125, 135];
     const layerMap = [0, 2, 2, 3, 3];
     return {
       level: lv, targetPlanetId, sectorName: '迷雾星云', isBoss: false, isMilestone: false,
       timeLimit: timeMap[lv], fogCount: 0, fogRespawnSec: 0, iceCount: 0, mysteryCount: 0, chainPairs: 0,
-      layerCount: layerMap[lv], spinSpeed: 0.14 + (lv - 1) * 0.016,
+      layerCount: layerMap[lv], spinSpeed: 0.22 + (lv - 1) * 0.015,
       skillSlots: ['mountain', 'hourglass', 'rocket'], totalItems: 0, seed,
       tipText: lv === 1 ? '拖动旋转星球或按空格摇晃，3 个相同自动消除！' : undefined,
     };
@@ -131,8 +132,8 @@ export function getLevelConfig(level) {
   if (lv === 5) {
     return {
       level: lv, targetPlanetId, sectorName: '迷雾星云', isBoss: false, isMilestone: true,
-      timeLimit: 130, fogCount: 1, fogRespawnSec: 22, iceCount: 0, mysteryCount: 0, chainPairs: 0,
-      layerCount: 3, spinSpeed: 0.18, skillSlots: ['mountain', 'hourglass', 'rocket'], totalItems: 0, seed,
+      timeLimit: 150, fogCount: 1, fogRespawnSec: 22, iceCount: 0, mysteryCount: 0, chainPairs: 0,
+      layerCount: 4, spinSpeed: 0.27, skillSlots: ['mountain', 'hourglass', 'rocket'], totalItems: 0, seed,
       introModal: {
         badge: '✨ 新玩法解锁 · 第 5 关',
         title: '星云迷雾 & ⛰️ 大山砸雾',
@@ -147,12 +148,13 @@ export function getLevelConfig(level) {
   }
 
   if (lv >= 6 && lv <= 9) {
+    const timeMap = [160, 168, 176, 185];
     return {
       level: lv, targetPlanetId, sectorName: '极寒冰封', isBoss: false, isMilestone: lv === 6,
-      timeLimit: 135 + Math.floor((lv - 6) / 2) * 5,
+      timeLimit: timeMap[lv - 6],
       fogCount: lv >= 8 ? 1 : 0, fogRespawnSec: 23,
-      iceCount: 6 + (lv - 6), mysteryCount: 0, chainPairs: 0,
-      layerCount: 4, spinSpeed: 0.2 + (lv - 6) * 0.01,
+      iceCount: 8 + Math.min(4, lv - 6), mysteryCount: 0, chainPairs: 0,
+      layerCount: 5, spinSpeed: 0.28 + (lv - 6) * 0.012,
       skillSlots: lv >= 8 ? ['fireball', 'mountain', 'hourglass'] : ['fireball', 'hourglass', 'rocket'],
       totalItems: 0, seed,
       introModal: lv === 6 ? {
@@ -171,27 +173,28 @@ export function getLevelConfig(level) {
   if (lv === 10) {
     return {
       level: lv, targetPlanetId, sectorName: '混合星域', isBoss: true, isMilestone: false,
-      timeLimit: 150, fogCount: 2, fogRespawnSec: 18, iceCount: 10, mysteryCount: 0, chainPairs: 0,
-      layerCount: 5, spinSpeed: 0.24, skillSlots: ['mountain', 'fireball', 'hourglass'], totalItems: 0, seed,
+      timeLimit: 195, fogCount: 2, fogRespawnSec: 18, iceCount: 12, mysteryCount: 0, chainPairs: 0,
+      layerCount: 6, spinSpeed: 0.32, skillSlots: ['mountain', 'fireball', 'hourglass'], totalItems: 0, seed,
       introModal: {
         badge: '👑 超难 Boss 关 · 第 10 关',
-        title: '5 层厚堆 + 双障碍来袭',
+        title: '6 层满盘厚堆 + 双障碍来袭',
         iconItemId: 'hourglass',
         bullets: [
-          '本关高达 99 件物品、5 层深埋堆叠，请逐层剥开解锁底层！',
+          '本关高达 138 件物品、6 层深埋堆叠，请逐层剥开解锁底层！',
           '星云迷雾 + 极寒冰封同时登场，建议优先合成「大山」「火球」破局。',
-          '限时 02:30，记得抢抓「沙漏」续命 +30 秒！',
+          '限时 03:15，记得抢抓「沙漏」续命 +30 秒！',
         ],
       },
     };
   }
 
   if (lv >= 11 && lv <= 14) {
+    const timeMap = [185, 192, 200, 208];
     return {
       level: lv, targetPlanetId, sectorName: '暗影盲盒', isBoss: false, isMilestone: lv === 11,
-      timeLimit: 140 + (lv - 11) * 5,
-      fogCount: 0, fogRespawnSec: 0, iceCount: 0, mysteryCount: 8 + (lv - 11), chainPairs: 0,
-      layerCount: lv >= 13 ? 5 : 4, spinSpeed: 0.21,
+      timeLimit: timeMap[lv - 11],
+      fogCount: 0, fogRespawnSec: 0, iceCount: 0, mysteryCount: 10 + (lv - 11), chainPairs: 0,
+      layerCount: 6, spinSpeed: 0.31 + (lv - 11) * 0.008,
       skillSlots: ['bolt', 'hourglass', 'rocket'], totalItems: 0, seed,
       introModal: lv === 11 ? {
         badge: '❓ 新星域解锁 · 第 11 关',
@@ -209,8 +212,8 @@ export function getLevelConfig(level) {
   if (lv === 15) {
     return {
       level: lv, targetPlanetId, sectorName: '混合星域', isBoss: false, isMilestone: true,
-      timeLimit: 155, fogCount: 0, fogRespawnSec: 0, iceCount: 8, mysteryCount: 8, chainPairs: 0,
-      layerCount: 5, spinSpeed: 0.23, skillSlots: ['fireball', 'bolt', 'hourglass'], totalItems: 0, seed,
+      timeLimit: 205, fogCount: 0, fogRespawnSec: 0, iceCount: 10, mysteryCount: 10, chainPairs: 0,
+      layerCount: 6, spinSpeed: 0.33, skillSlots: ['fireball', 'bolt', 'hourglass'], totalItems: 0, seed,
     };
   }
 
@@ -218,10 +221,10 @@ export function getLevelConfig(level) {
     const mode = lv % 3;
     return {
       level: lv, targetPlanetId, sectorName: '混合星域', isBoss: false, isMilestone: false,
-      timeLimit: 150 + (lv - 16) * 3,
+      timeLimit: 210 + (lv - 16) * 4,
       fogCount: mode === 0 ? 1 : 0, fogRespawnSec: 20,
-      iceCount: mode === 1 ? 8 : 6, mysteryCount: mode === 2 ? 9 : 5, chainPairs: 0,
-      layerCount: 5, spinSpeed: 0.23,
+      iceCount: mode === 1 ? 10 : 8, mysteryCount: mode === 2 ? 12 : 8, chainPairs: 0,
+      layerCount: 6, spinSpeed: 0.34,
       skillSlots: mode === 0 ? ['mountain', 'fireball', 'hourglass'] : ['fireball', 'bolt', 'hourglass'],
       totalItems: 0, seed,
     };
@@ -230,8 +233,8 @@ export function getLevelConfig(level) {
   if (lv === 20) {
     return {
       level: lv, targetPlanetId, sectorName: '引力锁链', isBoss: true, isMilestone: true,
-      timeLimit: 160, fogCount: 1, fogRespawnSec: 19, iceCount: 6, mysteryCount: 0, chainPairs: 5,
-      layerCount: 5, spinSpeed: 0.25, skillSlots: ['bolt', 'mountain', 'hourglass'], totalItems: 0, seed,
+      timeLimit: 235, fogCount: 1, fogRespawnSec: 19, iceCount: 8, mysteryCount: 0, chainPairs: 6,
+      layerCount: 6, spinSpeed: 0.35, skillSlots: ['bolt', 'mountain', 'hourglass'], totalItems: 0, seed,
       introModal: {
         badge: '⛓️ 终极新玩法 · 第 20 关',
         title: '引力双子锁链登场！',
@@ -245,38 +248,39 @@ export function getLevelConfig(level) {
     };
   }
 
-  // 第 21 关起：4 套玩法循环轮换 + 5 层 90~114 件高难挑战
+  // 第 21 关起：4 套玩法循环轮换 + 6~7 层 180~198 件满盘高难挑战
   const cycle = (lv - 21) % 4;
+  const spin = Math.min(0.36, 0.33 + Math.floor((lv - 21) / 5) * 0.01);
   if (cycle === 0) {
     return {
       level: lv, targetPlanetId, sectorName: '迷雾星云', isBoss, isMilestone,
-      timeLimit: 155, fogCount: 2, fogRespawnSec: 18, iceCount: 0, mysteryCount: 6, chainPairs: 4,
-      layerCount: 5, spinSpeed: 0.24, skillSlots: ['mountain', 'bolt', 'hourglass'], totalItems: 0, seed,
+      timeLimit: isBoss ? 255 : 235, fogCount: 2, fogRespawnSec: 18, iceCount: 0, mysteryCount: 8, chainPairs: 6,
+      layerCount: 7, spinSpeed: spin, skillSlots: ['mountain', 'bolt', 'hourglass'], totalItems: 0, seed,
     };
   }
   if (cycle === 1) {
     return {
       level: lv, targetPlanetId, sectorName: '极寒冰封', isBoss, isMilestone,
-      timeLimit: 155, fogCount: 0, fogRespawnSec: 0, iceCount: 10, mysteryCount: 0, chainPairs: 5,
-      layerCount: 5, spinSpeed: 0.24, skillSlots: ['fireball', 'bolt', 'hourglass'], totalItems: 0, seed,
+      timeLimit: isBoss ? 255 : 240, fogCount: 0, fogRespawnSec: 0, iceCount: 12, mysteryCount: 0, chainPairs: 6,
+      layerCount: 7, spinSpeed: spin, skillSlots: ['fireball', 'bolt', 'hourglass'], totalItems: 0, seed,
     };
   }
   if (cycle === 2) {
     return {
       level: lv, targetPlanetId, sectorName: '暗影盲盒', isBoss, isMilestone,
-      timeLimit: 160, fogCount: 1, fogRespawnSec: 19, iceCount: 6, mysteryCount: 10, chainPairs: 4,
-      layerCount: 5, spinSpeed: 0.25, skillSlots: ['bolt', 'fireball', 'hourglass'], totalItems: 0, seed,
+      timeLimit: isBoss ? 255 : 240, fogCount: 1, fogRespawnSec: 19, iceCount: 8, mysteryCount: 12, chainPairs: 6,
+      layerCount: 7, spinSpeed: spin, skillSlots: ['bolt', 'fireball', 'hourglass'], totalItems: 0, seed,
     };
   }
   return {
     level: lv, targetPlanetId, sectorName: '引力锁链', isBoss, isMilestone,
-    timeLimit: 165, fogCount: isBoss ? 2 : 1, fogRespawnSec: 18, iceCount: 6, mysteryCount: 6, chainPairs: isBoss ? 6 : 5,
-    layerCount: 5, spinSpeed: 0.26, skillSlots: ['bolt', 'mountain', 'fireball'], totalItems: 0, seed,
+    timeLimit: 255, fogCount: isBoss ? 2 : 1, fogRespawnSec: 18, iceCount: 8, mysteryCount: 8, chainPairs: isBoss ? 8 : 7,
+    layerCount: 7, spinSpeed: spin, skillSlots: ['bolt', 'mountain', 'fireball'], totalItems: 0, seed,
   };
 }
 
 /**
- * 构建本关物品池（按套组轮换，每种数量严格为 3 的倍数）
+ * 构建精确总数的物品池（扣除技能组后填充普通物品，保证总件数为目标 3 的倍数）
  * @param {LevelConfig} config
  * @param {() => number} rng
  * @returns {ItemId[]}
@@ -289,60 +293,76 @@ function buildItemPool(config, rng) {
     for (let i = 0; i < sets * 3; i++) pool.push(id);
   };
 
-  let targetNormalTriples = 5;
+  let targetTotalTriples = 8;
   /** @type {ItemId[]} */
   let primary = SECTOR_ITEMS.nebula.slice();
 
-  if (config.level === 1) { targetNormalTriples = 5; primary = SECTOR_ITEMS.nebula.slice(); }
-  else if (config.level === 2) { targetNormalTriples = 8; primary = SECTOR_ITEMS.nebula.slice(); }
-  else if (config.level === 3) { targetNormalTriples = 12; primary = SECTOR_ITEMS.nebula.slice(); }
-  else if (config.level === 4) { targetNormalTriples = 15; primary = SECTOR_ITEMS.nebula.slice(); }
-  else if (config.level === 5) { targetNormalTriples = 16; primary = SECTOR_ITEMS.nebula.slice(); }
+  if (config.level === 1) { targetTotalTriples = 8; }
+  else if (config.level === 2) { targetTotalTriples = 12; }
+  else if (config.level === 3) { targetTotalTriples = 18; }
+  else if (config.level === 4) { targetTotalTriples = 22; }
+  else if (config.level === 5) { targetTotalTriples = 26; }
   else if (config.level <= 9) {
-    targetNormalTriples = 18 + (config.level - 6) * 2;
+    targetTotalTriples = 30 + (config.level - 6) * 4; // 30, 34, 38, 42 -> 90..126 件
     primary = [...SECTOR_ITEMS.arctic, ...SECTOR_ITEMS.nebula.slice(0, 6)];
   } else if (config.level === 10) {
-    targetNormalTriples = 28;
+    targetTotalTriples = 46; // 138 件
     primary = [...SECTOR_ITEMS.arctic, ...SECTOR_ITEMS.nebula];
   } else if (config.level <= 14) {
-    targetNormalTriples = 21 + (config.level - 11) * 2;
-    primary = [...SECTOR_ITEMS.scifi, ...SECTOR_ITEMS.nebula.slice(0, 5)];
+    targetTotalTriples = 44 + (config.level - 11) * 3; // 44, 47, 50, 53 -> 132..159 件
+    primary = [...SECTOR_ITEMS.scifi, ...SECTOR_ITEMS.nebula.slice(0, 6)];
   } else if (config.level === 15) {
-    targetNormalTriples = 27;
+    targetTotalTriples = 52; // 156 件
     primary = [...SECTOR_ITEMS.scifi, ...SECTOR_ITEMS.arctic];
+  } else if (config.level <= 19) {
+    targetTotalTriples = 54 + (config.level - 16); // 54..57 -> 162..171 件
+    primary = [...SECTOR_ITEMS.nebula, ...SECTOR_ITEMS.arctic, ...SECTOR_ITEMS.scifi];
   } else if (config.level === 20) {
-    targetNormalTriples = 31;
+    targetTotalTriples = 60; // 180 件
     primary = [...SECTOR_ITEMS.nebula, ...SECTOR_ITEMS.arctic, ...SECTOR_ITEMS.scifi];
   } else {
-    targetNormalTriples = config.isBoss ? 33 : 27 + (config.level % 4);
-    if (config.sectorName === '极寒冰封') primary = [...SECTOR_ITEMS.arctic, ...SECTOR_ITEMS.scifi.slice(0, 6)];
-    else if (config.sectorName === '暗影盲盒') primary = [...SECTOR_ITEMS.scifi, ...SECTOR_ITEMS.arctic.slice(0, 6)];
+    targetTotalTriples = config.isBoss ? 66 : Math.min(66, 60 + ((config.level - 21) % 4) * 2); // 180..198 件
+    if (config.sectorName === '极寒冰封') primary = [...SECTOR_ITEMS.arctic, ...SECTOR_ITEMS.scifi];
+    else if (config.sectorName === '暗影盲盒') primary = [...SECTOR_ITEMS.scifi, ...SECTOR_ITEMS.arctic];
     else primary = [...SECTOR_ITEMS.nebula, ...SECTOR_ITEMS.arctic, ...SECTOR_ITEMS.scifi];
   }
 
+  let skillTriples = 0;
+  for (const sk of config.skillSlots) {
+    let count = 1;
+    if (sk === 'hourglass') {
+      count = targetTotalTriples >= 42 ? 2 : 1;
+    } else if (
+      config.isBoss
+      || (sk === 'mountain' && config.fogCount > 0)
+      || (sk === 'fireball' && config.iceCount > 0)
+      || (sk === 'bolt' && (config.mysteryCount > 0 || config.chainPairs > 0))
+    ) {
+      count = 2;
+    }
+    addSets(sk, count);
+    skillTriples += count;
+  }
+
+  const targetNormalTriples = Math.max(4, targetTotalTriples - skillTriples);
   shuffle(primary, rng);
-  // 分配普通物品组：让每个种类出现 1~2 组（增加辨识与策略感，减少无脑纯堆重复）
   let used = 0;
   let idx = 0;
   while (used < targetNormalTriples) {
     const id = primary[idx % primary.length];
-    const sets = used + 2 <= targetNormalTriples && rng() > 0.58 ? 2 : 1;
+    const maxSets = targetNormalTriples >= 40 ? 3 : 2;
+    const rem = targetNormalTriples - used;
+    const sets = rem >= 2 && rng() > 0.45 ? Math.min(rem, rng() > 0.72 ? maxSets : 2) : 1;
     addSets(id, sets);
     used += sets;
     idx++;
-  }
-
-  // 注入本关技能物品组（保证每种配对的克制技能都有足够数量可用！）
-  for (const sk of config.skillSlots) {
-    const count = sk === 'hourglass' ? 1 : config.isBoss ? 2 : (sk === 'mountain' && config.fogCount > 0) || (sk === 'fireball' && config.iceCount > 0) || (sk === 'bolt' && (config.mysteryCount > 0 || config.chainPairs > 0)) ? 2 : 1;
-    addSets(sk, count);
   }
 
   return pool;
 }
 
 /**
- * 生成完整关卡（含“露 2 埋 1”排布、分层锁底、冰封、盲盒、双子锁链）
+ * 生成完整关卡（满盘分布 + “露 2 埋 1” + 分层锁底 + 障碍分配）
  * @param {number} level
  * @returns {GeneratedLevel}
  */
@@ -353,7 +373,6 @@ export function generateLevel(level) {
   const pool = buildItemPool(config, rng);
   config.totalItems = pool.length;
 
-  // 按 3 个一组切分，执行“露 2 埋 1”：约 35% 组拆开埋进更深一层
   /** @type {Map<ItemId, ItemId[]>} */
   const groups = new Map();
   for (const id of pool) {
@@ -384,13 +403,9 @@ export function generateLevel(level) {
       layerFill[highL] += 2;
       layerFill[lowL] += 1;
     } else {
-      // 技能组优先放中上层，确保玩家来得及拿到反制障碍！
-      let targetL = 0;
-      if (isSkill) {
-        targetL = Math.max(0, L - 1 - Math.floor(rng() * Math.min(2, L)));
-      } else {
-        targetL = layerFill.indexOf(Math.min(...layerFill));
-      }
+      const targetL = isSkill
+        ? Math.max(0, L - 1 - Math.floor(rng() * Math.min(2, L)))
+        : layerFill.indexOf(Math.min(...layerFill));
       for (const id of tri) {
         assigned.push({ id, layer: targetL });
         layerFill[targetL]++;
@@ -398,12 +413,12 @@ export function generateLevel(level) {
     }
   }
 
-  // 在星球圆形碗面内分布各层坐标（活跃上层略靠上，深埋层分布匀称）
+  // 铺满整颗星球圆盘（边缘到中心都饱满立体）
   /** @type {PlanetItem[]} */
   const items = assigned.map((entry, idx) => {
-    const a = idx * 2.39996 + rng() * 0.5;
-    const maxR = entry.layer === 0 ? 0.72 : 0.78;
-    const dist = Math.min(maxR, Math.max(0.14, Math.sqrt(((idx % 17) + 0.7) / 17.7) * maxR));
+    const a = idx * 2.39996 + rng() * 0.45;
+    const maxR = 0.78;
+    const dist = Math.min(maxR, Math.max(0.1, Math.sqrt(((idx % 29) + 0.5) / 29.5) * maxR));
     return {
       uid: idx + 1,
       itemId: entry.id,
@@ -412,7 +427,7 @@ export function generateLevel(level) {
       vx: 0,
       vy: 0,
       layer: entry.layer,
-      rot: (rng() - 0.5) * 0.45,
+      rot: (rng() - 0.5) * 0.65,
       vRot: 0,
       scale: 0.94 + rng() * 0.12,
       alive: true,
@@ -425,7 +440,7 @@ export function generateLevel(level) {
     };
   });
 
-  // 分配 🧊 极寒冰封（不冻技能物品，避免锁死克制火球）
+  // 分配 🧊 极寒冰封（不冻技能物品）
   const normalCandidates = shuffle(
     items.filter((it) => !config.skillSlots.includes(/** @type {SkillKind} */ (it.itemId))),
     rng
@@ -437,7 +452,7 @@ export function generateLevel(level) {
     placedIce++;
   }
 
-  // 分配 ❓ 星尘盲盒（优先放中上层，玩家一晃就能体验爆盲盒快感）
+  // 分配 ❓ 星尘盲盒（优先中上层）
   const mysteryCandidates = shuffle(
     items.filter((it) => !it.frozen && !config.skillSlots.includes(/** @type {SkillKind} */ (it.itemId))),
     rng
@@ -449,7 +464,7 @@ export function generateLevel(level) {
     placedMystery++;
   }
 
-  // 分配 ⛓️ 引力双子锁链（同层或相邻上层配对，绝不绑死冰封/盲盒/技能物）
+  // 分配 ⛓️ 引力双子锁链
   let pairSeq = 1;
   const chainCandidates = shuffle(
     items.filter((it) => !it.frozen && !it.mystery && it.pairId === 0 && !config.skillSlots.includes(/** @type {SkillKind} */ (it.itemId))),
@@ -465,7 +480,6 @@ export function generateLevel(level) {
     }
   }
 
-  // 漂移星云迷雾
   /** @type {FogCloud[]} */
   const fogs = [];
   for (let i = 0; i < config.fogCount; i++) {

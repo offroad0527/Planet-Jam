@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * 5 大主动技能执行器（星控消消乐 · Planet Jam v4.0.0）
+ * 5 大主动技能执行器（星控消消乐 · Planet Jam v4.1.0）
  * - mountain：从天而降震碎全部星云迷雾，并抖松活跃层
  * - fireball：烈焰席卷星球，融化所有极寒冰封外壳
  * - bolt：电磁脉冲震开全部星尘盲盒 + 斩断全场引力双子锁链
@@ -8,9 +8,9 @@
  * - rocket：自动清除 1 组 3 个相同物品（优先凑齐槽内）
  */
 
-import * as audio from './audio.js?v=4.0.0';
-import { ITEM_MAP } from './planets.js?v=4.0.0';
-import { applyActiveShake } from './physics.js?v=4.0.0';
+import * as audio from './audio.js?v=4.1.0';
+import { ITEM_MAP } from './planets.js?v=4.1.0';
+import { applyActiveShake } from './physics.js?v=4.1.0';
 
 /** @typedef {import('./planets.js').ItemId} ItemId */
 /** @typedef {import('./planets.js').SkillKind} SkillKind */

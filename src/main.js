@@ -1,16 +1,16 @@
 // @ts-check
 /**
- * 星控消消乐（Planet Jam）v4.0.0 入口
+ * 星控消消乐（Planet Jam）v4.1.0 入口
  * - 支持 4 套穿插星域玩法 + 新玩法教学弹窗（#intro-modal）
  * - 支持手机晃动体感（DeviceMotion）+ 电脑端 Space 空格键摇晃 + 鼠标旋转星球重力滑落
  * - 动态 3 格技能槽随星域套组切换，每关重置清零
  */
 
-import * as audio from './audio.js?v=4.0.0';
-import * as sdk from './sdk.js?v=4.0.0';
-import { PlanetJamGame } from './game.js?v=4.0.0';
-import { ITEM_MAP, PLANET_MAP, PLANETS, SKILL_DEFS } from './planets.js?v=4.0.0';
-import { formatTime, renderRouteMap } from './mapView.js?v=4.0.0';
+import * as audio from './audio.js?v=4.1.0';
+import * as sdk from './sdk.js?v=4.1.0';
+import { PlanetJamGame } from './game.js?v=4.1.0';
+import { ITEM_MAP, PLANET_MAP, PLANETS, SKILL_DEFS } from './planets.js?v=4.1.0';
+import { formatTime, renderRouteMap } from './mapView.js?v=4.1.0';
 
 /** @typedef {import('./planets.js').PlanetId} PlanetId */
 /** @typedef {import('./planets.js').SkillKind} SkillKind */
@@ -183,7 +183,7 @@ function showIntroModal(intro) {
   introBadgeEl.textContent = intro.badge;
   introTitleEl.textContent = intro.title;
   const itemDef = ITEM_MAP[intro.iconItemId];
-  introIconEl.src = itemDef?.image ?? './assets/items/mountain.png?v=4.0.0';
+  introIconEl.src = itemDef?.image ?? './assets/items/mountain.png?v=4.1.0';
   introIconEl.alt = itemDef?.name ?? '新玩法';
   introBulletsEl.innerHTML = '';
   for (const text of intro.bullets) {
