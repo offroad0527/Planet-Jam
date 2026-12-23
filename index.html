@@ -7,11 +7,11 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <title>星控消消乐 · Planet Jam</title>
-    <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=1.0.0" />
-    <link rel="shortcut icon" type="image/png" href="./assets/apple-touch-icon.png?v=1.0.0" />
-    <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=1.0.0" />
-    <link rel="manifest" href="./manifest.webmanifest?v=1.0.0" />
-    <link rel="stylesheet" href="./styles.css?v=1.0.0" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=2.0.0" />
+    <link rel="shortcut icon" type="image/png" href="./assets/apple-touch-icon.png?v=2.0.0" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=2.0.0" />
+    <link rel="manifest" href="./manifest.webmanifest?v=2.0.0" />
+    <link rel="stylesheet" href="./styles.css?v=2.0.0" />
   </head>
   <body data-theme="easy">
     <!-- 视图一：通天星河航线（选关主页） -->
@@ -20,7 +20,7 @@
         <div class="brand-group">
           <img
             class="brand-icon"
-            src="./assets/icon-96.png?v=1.0.0"
+            src="./assets/icon-96.png?v=2.0.0"
             width="40"
             height="40"
             style="width:40px;height:40px;border-radius:11px;object-fit:cover;flex-shrink:0;"
@@ -28,7 +28,7 @@
           />
           <div class="brand-text">
             <div class="brand-title">星控消消乐</div>
-            <div class="brand-sub">Planet Jam · v1.0.0</div>
+            <div class="brand-sub">Planet Jam · v2.0.0</div>
           </div>
         </div>
         <div class="home-actions">
@@ -48,7 +48,7 @@
         <button class="diff-tab" type="button" data-mode="hard">困难</button>
       </nav>
 
-      <div id="route-desc" class="route-desc">3 层晶格 · 轻松体验旋转连射</div>
+      <div id="route-desc" class="route-desc">3D 立体晶格球 · 3碎成核 / 双核过载</div>
 
       <div id="route-scroll" class="route-scroll">
         <div id="route-canvas" class="route-canvas"></div>
@@ -114,7 +114,7 @@
       <div class="modal-card discovery-card">
         <div class="discovery-kicker">✨ 解锁 3D 天体档案 ✨</div>
         <div class="discovery-img-wrap">
-          <img id="disc-img" class="disc-planet-img" src="./assets/planets/earth.jpg?v=1.0.0" alt="新星球" />
+          <img id="disc-img" class="disc-planet-img" src="./assets/planets/earth.jpg?v=2.0.0" alt="新星球" />
         </div>
         <h2 id="disc-title" class="modal-title">地球</h2>
         <div id="disc-en" class="disc-en">Earth</div>
@@ -127,7 +127,7 @@
     <div id="codex-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="codex-title">
       <div class="modal-card codex-card">
         <h2 id="codex-title" class="modal-title">🪐 3D 天体图鉴</h2>
-        <p id="codex-subtitle" class="modal-desc">已点亮 0 / 10 颗经典天体</p>
+        <p id="codex-subtitle" class="modal-desc">已点亮 0 / 10 颗经典天体（局内藏有 🌀 混沌星核彩蛋）</p>
         <div id="codex-grid" class="codex-grid"></div>
         <button id="btn-codex-close" class="secondary-btn" type="button">关闭</button>
       </div>
@@ -137,7 +137,7 @@
     <div id="win-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="win-title">
       <div class="modal-card">
         <div class="win-img-wrap">
-          <img id="win-planet-img" class="win-planet-img" src="./assets/planets/earth.jpg?v=1.0.0" alt="通关天体" />
+          <img id="win-planet-img" class="win-planet-img" src="./assets/planets/earth.jpg?v=2.0.0" alt="通关天体" />
         </div>
         <h2 id="win-title" class="modal-title">星核爆破成功！</h2>
         <p id="win-summary" class="modal-desc">已完成本关晶格拆解</p>
@@ -164,6 +164,6 @@
       </div>
     </div>
 
-    <script type="module" src="./src/main.js?v=1.0.0"></script>
+    <script type="module" src="./src/main.js?v=2.0.0"></script>
   </body>
 </html>

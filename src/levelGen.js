@@ -1,55 +1,66 @@
 // @ts-check
 /**
- * 逆向剥层晶格星球与解谜队列生成器（星控消消乐 · Planet Jam v1.0.0）
- * - 生成多层同心环 × 扇区的彩色晶格巨型星球
- * - 按外层→内层逆向打包弹药精准守恒的「星能球核」放入 5~6 串解谜队列
- * - 注入：⚡ 横向/斜向引力限制线、🌫️ 星云迷雾 `?`、🌈 光体彩虹炮、🟣 黑洞干扰块
+ * 真 3D 球面晶格 + 无数字 3 碎合成能量碎片队列生成器（星控消消乐 · Planet Jam v2.0.0）
+ * - 生成 3D 球面经纬晶格甲片（按 3D 方向聚簇分色，呈现真实大陆/云带般连片色块）
+ * - 队列彻底去掉数字方块！全部是发光彩色星球能量碎片（每种普通色数量恒为 3 的倍数，保证 100% 可合成）
+ * - 注入：🌫️ 星云迷雾 `?`、干净的横向/斜向限制线、🌈 光体彩虹碎片、🟣 黑洞碎片、🌀 隐藏混沌碎片
  */
 
-import { PLANET_MAP, PLANETS } from './planets.js?v=1.0.0';
+import { PLANET_MAP, PLANETS } from './planets.js?v=2.0.0';
 
 /**
  * @typedef {import('./planets.js').PlanetId} PlanetId
  * @typedef {import('./planets.js').CrystalColorId} CrystalColorId
  * @typedef {'easy' | 'medium' | 'hard'} GameMode
- * @typedef {{
- *   ring: number;   // 0=最内层, ringCount-1=最外层
- *   sector: number; // 0..sectorCount-1
- *   color: CrystalColorId | 'dark';
- *   alive: boolean;
- *   flash: number;
- * }} CrystalCell
+ * @typedef {'prism' | 'blackhole' | 'chaos'} SpecialKind
  * @typedef {{
  *   id: number;
- *   color: CrystalColorId | 'prism' | 'blackhole';
- *   ammo: number;
- *   maxAmmo: number;
- *   special?: 'prism' | 'blackhole';
+ *   latIdx: number;
+ *   lonIdx: number;
+ *   lat0: number;
+ *   lat1: number;
+ *   lon0: number;
+ *   lon1: number;
+ *   // 单位球面中心向量
+ *   nx: number;
+ *   ny: number;
+ *   nz: number;
+ *   color: CrystalColorId | 'dark';
+ *   alive: boolean;
+ *   scatter: number;   // 混沌重排时的炸散位移系数 0..1
+ *   scatterVx: number;
+ *   scatterVy: number;
+ *   scatterVz: number;
+ * }} SphereTile
+ * @typedef {{
+ *   id: number;
+ *   color: CrystalColorId | SpecialKind;
+ *   special?: SpecialKind;
  *   fog: boolean;
- *   pairId: number | null;     // 横向相邻双星绑定 ID（同时发射占 2 格）
- *   lockedById: number | null; // 斜向/纵向依赖锁：需先发射该 ID 球核解锁
- *   dropOffset: number;        // 正向偏移（从下方平滑向上推入 Row 0）
+ *   pairId: number | null;     // 横向相邻双星绑定 ID
+ *   lockedById: number | null; // 短斜向依赖锁（仅绑前一排相邻列）
+ *   dropOffset: number;
  *   shakeTime: number;
  *   revealTimer: number;
- * }} EnergyCore
+ * }} EnergyShard
  * @typedef {{
  *   mode: GameMode;
  *   level: number;
  *   targetPlanetId: PlanetId;
  *   difficultyLabel: '简单' | '中等' | '困难';
- *   ringCount: number;
- *   sectorCount: number;
+ *   latCount: number;
+ *   lonCount: number;
  *   colorCount: number;
  *   colCount: number;
- *   totalCrystals: number;
+ *   totalTiles: number;
  *   autoSpinSpeed: number;
  *   seed: number;
  * }} LevelConfig
  * @typedef {{
  *   config: LevelConfig;
  *   palette: CrystalColorId[];
- *   rings: CrystalCell[][]; // rings[ringIdx][sectorIdx]
- *   columns: EnergyCore[][]; // columns[colIdx][rowIdx], rowIdx=0 为最顶部可点
+ *   tiles: SphereTile[];
+ *   columns: EnergyShard[][]; // columns[colIdx][rowIdx], rowIdx=0 为顶部高亮可点
  * }} GeneratedLevel
  */
 
@@ -81,7 +92,6 @@ function shuffle(arr, rng) {
 }
 
 /**
- * 获取某难度 + 关卡号的配置
  * @param {GameMode} mode
  * @param {number} level
  * @returns {LevelConfig}
@@ -93,122 +103,142 @@ export function getLevelConfig(mode, level) {
   const seed = (safeLevel * 2654435761 + modeOffset) >>> 0;
 
   if (mode === 'easy') {
-    const ringCount = 3;
-    const sectorCount = 16; // 48 晶格
-    const colorCount = safeLevel <= 2 ? 3 : 4;
+    const latCount = 4;
+    const lonCount = 9; // 36 块 3D 球面晶格甲片
     return {
       mode,
       level: safeLevel,
       targetPlanetId,
       difficultyLabel: '简单',
-      ringCount,
-      sectorCount,
-      colorCount,
+      latCount,
+      lonCount,
+      colorCount: safeLevel <= 2 ? 3 : 4,
       colCount: 5,
-      totalCrystals: ringCount * sectorCount,
-      autoSpinSpeed: 0.42,
+      totalTiles: latCount * lonCount,
+      autoSpinSpeed: 0.34,
       seed,
     };
   }
 
   if (mode === 'medium') {
-    const ringCount = 4;
-    const sectorCount = 20; // 80 晶格
-    const colorCount = safeLevel % 2 === 1 ? 4 : 5;
+    const latCount = 5;
+    const lonCount = 10; // 50 块 3D 球面晶格甲片
     return {
       mode,
       level: safeLevel,
       targetPlanetId,
       difficultyLabel: '中等',
-      ringCount,
-      sectorCount,
-      colorCount,
+      latCount,
+      lonCount,
+      colorCount: safeLevel % 2 === 1 ? 4 : 5,
       colCount: 5,
-      totalCrystals: ringCount * sectorCount,
-      autoSpinSpeed: 0.56,
+      totalTiles: latCount * lonCount,
+      autoSpinSpeed: 0.42,
       seed,
     };
   }
 
-  const ringCount = 5;
-  const sectorCount = 22; // 110 晶格
-  const colorCount = safeLevel <= 2 ? 5 : 6;
+  const latCount = 6;
+  const lonCount = 12; // 72 块 3D 球面晶格甲片
   return {
     mode,
     level: safeLevel,
     targetPlanetId,
     difficultyLabel: '困难',
-    ringCount,
-    sectorCount,
-    colorCount,
-    colCount: 6,
-    totalCrystals: ringCount * sectorCount,
-    autoSpinSpeed: 0.68,
+    latCount,
+    lonCount,
+    colorCount: safeLevel <= 2 ? 5 : 6,
+    colCount: 5,
+    totalTiles: latCount * lonCount,
+    autoSpinSpeed: 0.48,
     seed,
   };
 }
 
 /**
- * 构建美观的多层同心彩色晶格星球（每圈同色连片区块，视觉酷似真实星球色带）
- * @param {number} ringCount
- * @param {number} sectorCount
+ * 构建 3D 球面经纬晶格甲片，使用球面随机种子点 Voronoi 聚簇分配颜色，形成真实大陆/海洋般连片色块！
+ * @param {number} latCount
+ * @param {number} lonCount
  * @param {CrystalColorId[]} palette
  * @param {() => number} rng
- * @returns {CrystalCell[][]}
+ * @returns {SphereTile[]}
  */
-function buildCrystalRings(ringCount, sectorCount, palette, rng) {
-  /** @type {CrystalCell[][]} */
-  const rings = [];
-  for (let r = 0; r < ringCount; r++) {
-    /** @type {CrystalCell[]} */
-    const row = [];
-    let s = 0;
-    let colorIdx = (r * 2) % palette.length;
-    while (s < sectorCount) {
-      const span = Math.min(sectorCount - s, 3 + Math.floor(rng() * 3));
-      const color = palette[colorIdx % palette.length];
-      colorIdx++;
-      for (let k = 0; k < span; k++) {
-        row.push({ ring: r, sector: s + k, color, alive: true, flash: 0 });
+function buildSphereTiles(latCount, lonCount, palette, rng) {
+  // 留出微小极冠空隙避免极点三角形退化畸变
+  const latMin = -1.24;
+  const latMax = 1.24;
+  const latStep = (latMax - latMin) / latCount;
+  const lonStep = (Math.PI * 2) / lonCount;
+
+  // 在单位球面生成色块聚类种子点（每种颜色至少 2 个种子点保证颜色均匀分布在前后左右）
+  /** @type {Array<{ x: number; y: number; z: number; color: CrystalColorId }>} */
+  const seeds = [];
+  for (const color of palette) {
+    for (let k = 0; k < 2; k++) {
+      const lat = (rng() - 0.5) * 2.0;
+      const lon = rng() * Math.PI * 2;
+      const cl = Math.cos(lat);
+      seeds.push({
+        x: cl * Math.sin(lon),
+        y: Math.sin(lat),
+        z: cl * Math.cos(lon),
+        color,
+      });
+    }
+  }
+
+  /** @type {SphereTile[]} */
+  const tiles = [];
+  let id = 1;
+  for (let li = 0; li < latCount; li++) {
+    const lat0 = latMin + li * latStep;
+    const lat1 = lat0 + latStep;
+    const latMid = (lat0 + lat1) / 2;
+    const cl = Math.cos(latMid);
+    for (let oi = 0; oi < lonCount; oi++) {
+      const lon0 = oi * lonStep;
+      const lon1 = lon0 + lonStep;
+      const lonMid = (lon0 + lon1) / 2;
+      const nx = cl * Math.sin(lonMid);
+      const ny = Math.sin(latMid);
+      const nz = cl * Math.cos(lonMid);
+
+      // 选点积最大的最近球面种子点颜色
+      let bestColor = palette[(li + oi) % palette.length];
+      let bestDot = -2;
+      for (const sd of seeds) {
+        const dot = nx * sd.x + ny * sd.y + nz * sd.z;
+        if (dot > bestDot) {
+          bestDot = dot;
+          bestColor = sd.color;
+        }
       }
-      s += span;
+
+      tiles.push({
+        id: id++,
+        latIdx: li,
+        lonIdx: oi,
+        lat0,
+        lat1,
+        lon0,
+        lon1,
+        nx,
+        ny,
+        nz,
+        color: bestColor,
+        alive: true,
+        scatter: 0,
+        scatterVx: nx,
+        scatterVy: ny,
+        scatterVz: nz,
+      });
     }
-    // 随机轻微旋转整环偏移，避免层与层对齐过于死板
-    const rot = Math.floor(rng() * sectorCount);
-    const rotated = row.map((_, i) => {
-      const src = row[(i + rot) % sectorCount];
-      return { ...src, sector: i };
-    });
-    rings.push(rotated);
   }
-  return rings;
+  return tiles;
 }
 
 /**
- * 将某颜色总晶格数拆分成 ammo ∈ [4, 8] 的若干球核（总弹药严格守恒）
- * @param {number} count
- * @param {() => number} rng
- * @returns {number[]}
- */
-function splitAmmo(count, rng) {
-  /** @type {number[]} */
-  const out = [];
-  let rem = count;
-  while (rem > 0) {
-    if (rem <= 8) {
-      out.push(rem);
-      break;
-    }
-    const maxTake = Math.min(8, rem - 3);
-    const take = Math.max(4, Math.min(maxTake, 4 + Math.floor(rng() * 4)));
-    out.push(take);
-    rem -= take;
-  }
-  return out;
-}
-
-/**
- * 生成完整关卡：晶格大星球 + 逆向剥层球核队列 + 限制线 + 星云迷雾 + 光暗双星
+ * 生成完整关卡：真 3D 球面晶格 + 严格 3 倍数守恒的无数字彩色碎片队列
  * @param {GameMode} mode
  * @param {number} level
  * @returns {GeneratedLevel}
@@ -218,144 +248,132 @@ export function generateLevel(mode, level) {
   const rng = createRng(config.seed);
   const planetDef = PLANET_MAP[config.targetPlanetId] ?? PLANETS[0];
   const palette = planetDef.crystalPalette.slice(0, config.colorCount);
-  const rings = buildCrystalRings(config.ringCount, config.sectorCount, palette, rng);
+  const tiles = buildSphereTiles(config.latCount, config.lonCount, palette, rng);
+
+  // 统计每种颜色的 3D 晶格数量
+  /** @type {Map<CrystalColorId, number>} */
+  const counts = new Map();
+  for (const t of tiles) {
+    if (t.color === 'dark') continue;
+    counts.set(t.color, (counts.get(t.color) ?? 0) + 1);
+  }
 
   let nextId = 1;
-  /** @type {EnergyCore[]} */
-  const orderedCores = [];
+  /** @type {EnergyShard[]} */
+  const pool = [];
 
-  // 逆向剥层：从最外层（ringCount-1）向最内层打包球核，确保队列前排优先匹配外层颜色
-  const bandStep = config.mode === 'easy' ? 1 : 2;
-  for (let topR = config.ringCount - 1; topR >= 0; topR -= bandStep) {
-    const botR = Math.max(0, topR - bandStep + 1);
-    /** @type {Map<CrystalColorId, number>} */
-    const counts = new Map();
-    for (let r = topR; r >= botR; r--) {
-      for (const cell of rings[r]) {
-        if (cell.color === 'dark') continue;
-        counts.set(cell.color, (counts.get(cell.color) ?? 0) + 1);
-      }
+  // 每颗普通 Lv.1 晶核携带 6 发连射能量；保证每种颜色恰好产出 3 × N 块碎片，100% 可凑齐无落单！
+  for (const [color, cnt] of counts.entries()) {
+    const coresNeeded = Math.max(1, Math.ceil(cnt / 6));
+    for (let k = 0; k < coresNeeded * 3; k++) {
+      pool.push({
+        id: nextId++,
+        color,
+        fog: false,
+        pairId: null,
+        lockedById: null,
+        dropOffset: 0,
+        shakeTime: 0,
+        revealTimer: 0,
+      });
     }
-    /** @type {EnergyCore[]} */
-    const bandCores = [];
-    for (const [color, cnt] of counts.entries()) {
-      for (const ammo of splitAmmo(cnt, rng)) {
-        bandCores.push({
-          id: nextId++,
-          color,
-          ammo,
-          maxAmmo: ammo,
-          fog: false,
-          pairId: null,
-          lockedById: null,
-          dropOffset: 0,
-          shakeTime: 0,
-          revealTimer: 0,
-        });
-      }
+  }
+
+  // 分批混洗，避免同色碎片全部扎堆在最末尾
+  shuffle(pool, rng);
+
+  // 投放四大特色星核碎片（每种恰好 3 块，均匀散布在前中段，确保一定能凑齐合成！）
+  /** @type {SpecialKind[]} */
+  const specials = [];
+  if (mode === 'easy') {
+    if (config.level >= 2) specials.push('prism');
+    if (config.level >= 3) specials.push('chaos');
+  } else if (mode === 'medium') {
+    specials.push('prism', 'chaos', 'blackhole');
+  } else {
+    specials.push('prism', 'chaos', 'blackhole');
+    if (config.level >= 2) specials.push('prism');
+  }
+
+  for (const sp of specials) {
+    for (let k = 0; k < 3; k++) {
+      // 3 块分别落在前 25% / 45% / 65% 位置附近，既有期待感又很快能合出来
+      const ratio = Math.min(0.86, 0.14 + k * 0.22 + rng() * 0.12);
+      const pos = Math.min(pool.length, Math.max(0, Math.floor(pool.length * ratio)));
+      pool.splice(pos, 0, {
+        id: nextId++,
+        color: sp,
+        special: sp,
+        fog: false,
+        pairId: null,
+        lockedById: null,
+        dropOffset: 0,
+        shakeTime: 0,
+        revealTimer: 0,
+      });
     }
-    shuffle(bandCores, rng);
-    orderedCores.push(...bandCores);
   }
 
-  // 按顺序注入光体彩虹炮 / 黑洞干扰块（放在中段，不抢占最开局）
-  const prismCount =
-    mode === 'easy' ? (config.level >= 3 ? 1 : 0) : mode === 'medium' ? 1 : config.level >= 3 ? 2 : 1;
-  const bhCount =
-    mode === 'easy' ? 0 : mode === 'medium' ? 1 : config.level >= 2 ? 2 : 1;
-
-  for (let i = 0; i < prismCount; i++) {
-    const pos = Math.min(orderedCores.length, Math.max(2, Math.floor(orderedCores.length * (0.28 + i * 0.35))));
-    orderedCores.splice(pos, 0, {
-      id: nextId++,
-      color: 'prism',
-      ammo: 6,
-      maxAmmo: 6,
-      special: 'prism',
-      fog: false,
-      pairId: null,
-      lockedById: null,
-      dropOffset: 0,
-      shakeTime: 0,
-      revealTimer: 0,
-    });
-  }
-  for (let i = 0; i < bhCount; i++) {
-    const pos = Math.min(orderedCores.length, Math.max(3, Math.floor(orderedCores.length * (0.42 + i * 0.3))));
-    orderedCores.splice(pos, 0, {
-      id: nextId++,
-      color: 'blackhole',
-      ammo: 5,
-      maxAmmo: 5,
-      special: 'blackhole',
-      fog: false,
-      pairId: null,
-      lockedById: null,
-      dropOffset: 0,
-      shakeTime: 0,
-      revealTimer: 0,
-    });
-  }
-
-  // 均匀分发到 colCount 串解谜队列（row 0 在最顶部紧挨发射轨）
-  /** @type {EnergyCore[][]} */
+  // 均匀分配到 5 串竖列队列（row 0 在最上方紧贴发射轨）
+  /** @type {EnergyShard[][]} */
   const columns = Array.from({ length: config.colCount }, () => []);
-  orderedCores.forEach((core, idx) => {
-    const colIdx = idx % config.colCount;
-    core.dropOffset = Math.min(1.6, 0.25 + columns[colIdx].length * 0.14);
-    columns[colIdx].push(core);
+  pool.forEach((sh, i) => {
+    const ci = i % config.colCount;
+    sh.dropOffset = Math.min(1.5, 0.2 + columns[ci].length * 0.12);
+    columns[ci].push(sh);
   });
 
-  // 注入 🌫️ 星云迷雾 `?`（仅放在 row >= 1 非首排上，升至 row 0 时显形）
-  const fogRate = mode === 'easy' ? (config.level <= 2 ? 0 : 0.2) : mode === 'medium' ? 0.34 : 0.44;
+  // 注入 🌫️ 星云迷雾 `?`（仅在 row >= 1 非首排上；升至 row 0 自动散雾显形）
+  const fogRate = mode === 'easy' ? (config.level <= 1 ? 0 : 0.18) : mode === 'medium' ? 0.3 : 0.4;
   if (fogRate > 0) {
     for (const col of columns) {
       for (let r = 1; r < col.length; r++) {
-        if (!col[r].special && rng() < fogRate) {
+        // 隐藏混沌碎片放在迷雾里特别惊喜，普通碎片按概率覆盖
+        if (rng() < fogRate || (col[r].special === 'chaos' && rng() < 0.55)) {
           col[r].fog = true;
         }
       }
     }
   }
 
-  // 注入 ⚡ 引力限制线：横向双星绑定 + 斜向依赖锁
+  // 注入干净的 ⚡ 引力限制线：
+  // - 横向双星绑定：仅同一排相邻列（最多 1~2 组），避免满屏乱线
   let nextPairId = 1;
-  const maxPairs = mode === 'easy' ? (config.level <= 2 ? 0 : 1) : mode === 'medium' ? 2 : 3;
-  const maxSlants = mode === 'easy' ? 0 : mode === 'medium' ? 1 : 2;
-
-  // 横向相邻绑定（同一行相邻两列，避免绑定 row 0 在开局直接卡 2 格的简单关）
+  const maxPairs = mode === 'easy' ? (config.level <= 2 ? 0 : 1) : mode === 'medium' ? 1 : 2;
   let pairsAdded = 0;
   for (let r = 1; r < 5 && pairsAdded < maxPairs; r++) {
     for (let c = 0; c < columns.length - 1 && pairsAdded < maxPairs; c++) {
       const a = columns[c][r];
       const b = columns[c + 1][r];
-      if (!a || !b || a.pairId || b.pairId || a.lockedById || b.lockedById) continue;
-      if (a.special || b.special) continue;
+      if (!a || !b || a.pairId || b.pairId || a.lockedById || b.lockedById || a.special || b.special) {
+        continue;
+      }
       if (rng() < 0.55) {
         const pid = nextPairId++;
         a.pairId = pid;
         b.pairId = pid;
         pairsAdded++;
-        c++; // 避免连成 3 颗串锁
+        c++;
       }
     }
   }
 
-  // 斜向依赖锁（需先发射前排 (r-1, c±1) 才能解锁后排 (r, c)）
+  // - 短斜向依赖锁：仅绑前一排相邻列 `(c±1, r-1)`，确保连线始终短洁
+  const maxSlants = mode === 'easy' ? 0 : mode === 'medium' ? 1 : 2;
   let slantsAdded = 0;
-  for (let r = 1; r < 5 && slantsAdded < maxSlants; r++) {
+  for (let r = 1; r < 4 && slantsAdded < maxSlants; r++) {
     for (let c = 0; c < columns.length && slantsAdded < maxSlants; c++) {
       const cur = columns[c][r];
       if (!cur || cur.pairId || cur.lockedById || cur.special) continue;
-      const neighborCol = c + 1 < columns.length ? c + 1 : c - 1;
-      const blocker = columns[neighborCol]?.[r - 1];
-      if (!blocker || blocker.id === cur.id || blocker.pairId || blocker.lockedById) continue;
-      if (rng() < 0.5) {
+      const nbCol = c + 1 < columns.length ? c + 1 : c - 1;
+      const blocker = columns[nbCol]?.[r - 1];
+      if (!blocker || blocker.pairId || blocker.lockedById) continue;
+      if (rng() < 0.45) {
         cur.lockedById = blocker.id;
         slantsAdded++;
       }
     }
   }
 
-  return { config, palette, rings, columns };
+  return { config, palette, tiles, columns };
 }

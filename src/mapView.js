@@ -5,7 +5,7 @@
  * - 保留双层发光 S 型星轨、多层星云、每 5 关星域章节、1~3 颗金星与最佳用时
  */
 
-import { PLANETS } from './planets.js?v=1.0.0';
+import { PLANETS } from './planets.js?v=2.0.0';
 
 /**
  * @typedef {import('./levelGen.js').GameMode} GameMode

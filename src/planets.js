@@ -9,7 +9,7 @@
  * @typedef {'earth' | 'mars' | 'saturn' | 'moon' | 'jupiter' | 'neptune' | 'uranus' | 'sun' | 'blackhole' | 'prism'} PlanetId
  * @typedef {'blue' | 'green' | 'red' | 'gold' | 'purple' | 'cyan'} CrystalColorId
  * @typedef {{
- *   id: CrystalColorId | 'dark' | 'prism' | 'blackhole';
+ *   id: CrystalColorId | 'dark' | 'prism' | 'blackhole' | 'chaos';
  *   label: string;
  *   fill: string;
  *   hi: string;
@@ -34,7 +34,7 @@
  * }} PlanetDef
  */
 
-/** @type {Record<CrystalColorId | 'dark' | 'prism' | 'blackhole', CrystalStyle>} */
+/** @type {Record<CrystalColorId | 'dark' | 'prism' | 'blackhole' | 'chaos', CrystalStyle>} */
 export const CRYSTAL_COLORS = {
   blue: {
     id: 'blue',
@@ -117,6 +117,15 @@ export const CRYSTAL_COLORS = {
     glow: 'rgba(192, 96, 255, 0.85)',
     stroke: '#f0ccff',
   },
+  chaos: {
+    id: 'chaos',
+    label: '混沌',
+    fill: '#9aa4c9',
+    hi: '#ffffff',
+    dark: '#2b1e58',
+    glow: 'rgba(182, 200, 255, 0.88)',
+    stroke: '#e6d4ff',
+  },
 };
 
 /** @type {CrystalColorId[]} */
@@ -132,7 +141,7 @@ export const PLANETS = [
     name: '地球',
     enName: 'Earth',
     desc: '蔚蓝海洋、翠绿大陆与白色云带交织的生命家园。',
-    image: './assets/planets/earth.jpg?v=1.0.0',
+    image: './assets/planets/earth.jpg?v=2.0.0',
     base: '#6bc4ff',
     mid: '#1f78e8',
     dark: '#082962',
@@ -144,7 +153,7 @@ export const PLANETS = [
     name: '火星',
     enName: 'Mars',
     desc: '铁红峡谷与白色极冠覆盖的荒漠行星，夜空中最耀眼的锈红星辰。',
-    image: './assets/planets/mars.jpg?v=1.0.0',
+    image: './assets/planets/mars.jpg?v=2.0.0',
     base: '#f08956',
     mid: '#c94c2c',
     dark: '#5e1a0f',
@@ -156,7 +165,7 @@ export const PLANETS = [
     name: '土星',
     enName: 'Saturn',
     desc: '身披暖金云带与璀璨冰岩光环的星海舞者。',
-    image: './assets/planets/saturn.jpg?v=1.0.0',
+    image: './assets/planets/saturn.jpg?v=2.0.0',
     base: '#f8dfa6',
     mid: '#cfa155',
     dark: '#634315',
@@ -170,7 +179,7 @@ export const PLANETS = [
     name: '月球',
     enName: 'Moon',
     desc: '遍布古老环形山与静谧月海的银灰卫士。',
-    image: './assets/planets/moon.jpg?v=1.0.0',
+    image: './assets/planets/moon.jpg?v=2.0.0',
     base: '#e2e6f0',
     mid: '#a6aec2',
     dark: '#464d61',
@@ -182,7 +191,7 @@ export const PLANETS = [
     name: '木星',
     enName: 'Jupiter',
     desc: '条纹汹涌的巨无霸气态行星，标志性的大红斑永不平息。',
-    image: './assets/planets/jupiter.jpg?v=1.0.0',
+    image: './assets/planets/jupiter.jpg?v=2.0.0',
     base: '#f2ccb0',
     mid: '#c97e4a',
     dark: '#5b2e16',
@@ -194,7 +203,7 @@ export const PLANETS = [
     name: '海王星',
     enName: 'Neptune',
     desc: '太阳系最深邃的钴蓝风暴世界，常年刮起超音速冰雾。',
-    image: './assets/planets/neptune.jpg?v=1.0.0',
+    image: './assets/planets/neptune.jpg?v=2.0.0',
     base: '#6da5ff',
     mid: '#2852e0',
     dark: '#0a1659',
@@ -206,7 +215,7 @@ export const PLANETS = [
     name: '天王星',
     enName: 'Uranus',
     desc: '冰青色的淡雅气态巨人，携着竖倾细环静静滑行。',
-    image: './assets/planets/uranus.jpg?v=1.0.0',
+    image: './assets/planets/uranus.jpg?v=2.0.0',
     base: '#d4fbff',
     mid: '#6ad9e0',
     dark: '#1c6b78',
@@ -220,7 +229,7 @@ export const PLANETS = [
     name: '太阳',
     enName: 'Sun',
     desc: '熊熊燃烧的炽金恒星，灼热日冕照亮整片星河。',
-    image: './assets/planets/sun.jpg?v=1.0.0',
+    image: './assets/planets/sun.jpg?v=2.0.0',
     base: '#fff4a8',
     mid: '#ffaa1d',
     dark: '#9b3d00',
@@ -232,7 +241,7 @@ export const PLANETS = [
     name: '黑洞',
     enName: 'Black Hole',
     desc: '奇点吞噬光线的深空巨兽，黑洞干扰块会在大星球再生暗物质晶格！',
-    image: './assets/planets/blackhole.jpg?v=1.0.0',
+    image: './assets/planets/blackhole.jpg?v=2.0.0',
     base: '#c78cff',
     mid: '#6a26c9',
     dark: '#070210',
@@ -247,7 +256,7 @@ export const PLANETS = [
     name: '光体星球',
     enName: 'Prism Nova',
     desc: '七彩极光凝聚的传奇水晶星球，彩虹炮可无视颜色轰碎任意外层晶格！',
-    image: './assets/planets/prism.jpg?v=1.0.0',
+    image: './assets/planets/prism.jpg?v=2.0.0',
     base: '#fff8d6',
     mid: '#5ce6ff',
     dark: '#6c3bff',

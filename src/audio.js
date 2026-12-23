@@ -155,3 +155,26 @@ export function playFail() {
   playTone(392, 330, 0.22, 'sawtooth', 0.06, 0);
   playTone(311.13, 246.94, 0.34, 'sawtooth', 0.06, 0.18);
 }
+
+/** 3 块同类碎片合成 Lv.1 星能晶核 */
+export function playSynthesize() {
+  const notes = [523.25, 659.25, 783.99, 1046.5];
+  notes.forEach((f, i) => {
+    playTone(f, f * 1.04, 0.22, 'triangle', 0.11, i * 0.036);
+  });
+}
+
+/** 同色双核自动过载合体 Lv.2 巨星核 */
+export function playOverload() {
+  const chord = [440, 554.37, 659.25, 880, 1108.73, 1318.5];
+  chord.forEach((f, i) => {
+    playTone(f * 0.94, f * 1.1, 0.34, 'triangle', 0.11, i * 0.032);
+  });
+}
+
+/** 隐藏混沌星核冲散 3D 星球晶格风暴 */
+export function playChaosStorm() {
+  playTone(280, 72, 0.42, 'sawtooth', 0.08, 0);
+  playTone(720, 180, 0.36, 'triangle', 0.09, 0.04);
+  playTone(180, 960, 0.3, 'sine', 0.09, 0.24);
+}

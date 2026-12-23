@@ -6,11 +6,11 @@
  * - 3D 实景天体图鉴（10 颗）、首次解锁特写卡、通关结算徽章
  */
 
-import * as audio from './audio.js?v=1.0.0';
-import * as sdk from './sdk.js?v=1.0.0';
-import { PlanetJamGame } from './game.js?v=1.0.0';
-import { PLANET_MAP, PLANETS } from './planets.js?v=1.0.0';
-import { formatTime, renderRouteMap } from './mapView.js?v=1.0.0';
+import * as audio from './audio.js?v=2.0.0';
+import * as sdk from './sdk.js?v=2.0.0';
+import { PlanetJamGame } from './game.js?v=2.0.0';
+import { PLANET_MAP, PLANETS } from './planets.js?v=2.0.0';
+import { formatTime, renderRouteMap } from './mapView.js?v=2.0.0';
 
 /** @typedef {import('./levelGen.js').GameMode} GameMode */
 /** @typedef {import('./planets.js').PlanetId} PlanetId */
@@ -129,9 +129,9 @@ const btnReviveEject = mustEl('btn-revive-eject');
 const btnReviveReplay = mustEl('btn-revive-replay');
 
 const MODE_META = {
-  easy: { label: '简单', desc: '3 层晶格 · 轻松体验旋转连射' },
-  medium: { label: '中等', desc: '4 层晶格 · 迷雾/限制线/光暗双星' },
-  hard: { label: '困难', desc: '5 层晶格 · 高压规划与极限连击' },
+  easy: { label: '简单', desc: '3D 球面 36 格 · 3 碎成核轻松体验' },
+  medium: { label: '中等', desc: '3D 球面 50 格 · 迷雾/限制线/混沌星核' },
+  hard: { label: '困难', desc: '3D 球面 72 格 · 双核过载极限爆破' },
 };
 
 const save = loadSave();
@@ -199,7 +199,7 @@ function showDiscoveryCard(planetId) {
 
 function openCodex() {
   audio.playTap();
-  codexSubtitleEl.textContent = `已点亮 ${save.discovered.length} / ${PLANETS.length} 颗 3D 立体天体`;
+  codexSubtitleEl.textContent = `已点亮 ${save.discovered.length} / ${PLANETS.length} 颗 3D 天体（局内藏有 🌀 混沌星核）`;
   codexGridEl.innerHTML = '';
   for (const p of PLANETS) {
     const unlocked = save.discovered.includes(p.id);
@@ -268,7 +268,7 @@ function syncBoosterState(hud) {
 function updateHud(hud) {
   const label = MODE_META[hud.mode]?.label ?? '简单';
   levelTitleEl.textContent = `${label} · 第 ${hud.level} 关`;
-  progressTextEl.textContent = `剩 ${hud.aliveCrystals}`;
+  progressTextEl.textContent = `剩 ${hud.aliveTiles}`;
   timerTextEl.textContent = formatTime(hud.elapsedSeconds);
   syncBoosterState(hud);
 }
@@ -277,7 +277,18 @@ const game = new PlanetJamGame(canvas, {
   onHudChange: updateHud,
   onToast: showToast,
   onSpecialEvent: (type, detail) => {
-    const icon = type === 'prism' ? '🌈' : type === 'blackhole' ? '🟣' : '⚡';
+    const icon =
+      type === 'overload'
+        ? '🔥'
+        : type === 'chaos'
+          ? '🌀'
+          : type === 'prism'
+            ? '🌈'
+            : type === 'blackhole'
+              ? '🟣'
+              : type === 'synth'
+                ? '✨'
+                : '⚡';
     showBanner(`${icon} ${detail}`);
   },
   onWin: (hud) => {
