@@ -1,19 +1,18 @@
 // @ts-check
 /**
- * 星控消消乐（Planet Jam）v4.0.0 核心调度引擎
- * 已按 1500 行红线拆分：
- * - physics.js：滚筒重力 + 分层锁底 + 手机/空格摇晃物理
- * - skills.js：5 大主动技能（大山 / 火球 / 电磁 / 沙漏 / 火箭）
- * - renderer.js：纯绘制渲染层
+ * 星控消消乐（Planet Jam）v5.0.0 核心调度引擎
+ * - 真实倾斜重力（setTiltGravity）+ 大/中/小实体比例命中与遮挡
+ * - 轻触震动反馈 + 全双语提示
  */
 
-import * as audio from './audio.js?v=4.1.0';
-import * as sdk from './sdk.js?v=4.1.0';
-import { ITEMS, ITEM_MAP, PLANET_MAP } from './planets.js?v=4.1.0';
-import { generateLevel } from './levelGen.js?v=4.1.0';
-import { applyActiveShake, applyDragSwirl, getActiveMinLayer, stepTumblerPhysics } from './physics.js?v=4.1.0';
-import { executeSkillEffect } from './skills.js?v=4.1.0';
-import { renderFrame } from './renderer.js?v=4.1.0';
+import * as audio from './audio.js?v=5.0.0';
+import * as sdk from './sdk.js?v=5.0.0';
+import { ITEMS, ITEM_MAP, PLANET_MAP } from './planets.js?v=5.0.0';
+import { generateLevel } from './levelGen.js?v=5.0.0';
+import { applyActiveShake, applyDragSwirl, getActiveMinLayer, stepTumblerPhysics } from './physics.js?v=5.0.0';
+import { executeSkillEffect } from './skills.js?v=5.0.0';
+import { renderFrame } from './renderer.js?v=5.0.0';
+import { pickText, t } from './i18n.js?v=5.0.0';
 
 /**
  * @typedef {import('./planets.js').PlanetId} PlanetId
@@ -23,13 +22,12 @@ import { renderFrame } from './renderer.js?v=4.1.0';
  * @typedef {import('./levelGen.js').PlanetItem} PlanetItem
  * @typedef {import('./levelGen.js').FogCloud} FogCloud
  * @typedef {import('./levelGen.js').IntroModalInfo} IntroModalInfo
- * @typedef {{
- *   shake: boolean; undo: boolean; reviveTray: boolean; reviveTime: boolean;
- * }} BoosterUsed
+ * @typedef {import('./levelGen.js').SectorKey} SectorKey
+ * @typedef {{ shake: boolean; undo: boolean; reviveTray: boolean; reviveTime: boolean }} BoosterUsed
  * @typedef {{
  *   level: number;
  *   targetPlanetId: PlanetId;
- *   sectorName: string;
+ *   sectorKey: SectorKey;
  *   isBoss: boolean;
  *   aliveItems: number;
  *   totalItems: number;
@@ -55,9 +53,18 @@ import { renderFrame } from './renderer.js?v=4.1.0';
 
 const TRAY_CAPACITY = 7;
 
-/** @param {number} t */
-function easeOutCubic(t) {
-  return 1 - Math.pow(1 - t, 3);
+/** @param {number} tVal */
+function easeOutCubic(tVal) {
+  return 1 - Math.pow(1 - tVal, 3);
+}
+
+/** @param {number} ms */
+function vibrate(ms) {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(ms);
+  } catch {
+    // ignore
+  }
 }
 
 export class PlanetJamGame {
@@ -105,8 +112,10 @@ export class PlanetJamGame {
     for (const it of ITEMS) this.getItemImg(it.id);
 
     this.angle = 0;
-    this.spinVel = 0.14;
+    this.spinVel = 0.09;
     this.activeMinLayer = 0;
+    this.tiltGx = 0;
+    this.tiltGy = 0;
     this.pointerDown = false;
     this.pointerId = -1;
     this.downX = 0;
@@ -151,7 +160,7 @@ export class PlanetJamGame {
     let img = this.imgCache.get(pid);
     if (!img) {
       img = new Image();
-      img.src = PLANET_MAP[pid]?.image ?? './assets/planets/earth.jpg?v=4.1.0';
+      img.src = PLANET_MAP[pid]?.image ?? './assets/planets/earth.jpg?v=5.0.0';
       this.imgCache.set(pid, img);
     }
     return img;
@@ -162,10 +171,18 @@ export class PlanetJamGame {
     let img = this.itemImgCache.get(itemId);
     if (!img) {
       img = new Image();
-      img.src = ITEM_MAP[itemId]?.image ?? `./assets/items/${itemId}.png?v=4.1.0`;
+      img.src = ITEM_MAP[itemId]?.image ?? `./assets/items/${itemId}.png?v=5.0.0`;
       this.itemImgCache.set(itemId, img);
     }
     return img;
+  }
+
+  /** @param {number} gx @param {number} gy */
+  setTiltGravity(gx, gy) {
+    const cx = Math.max(-1, Math.min(1, gx));
+    const cy = Math.max(-1, Math.min(1, gy));
+    this.tiltGx += (cx - this.tiltGx) * 0.22;
+    this.tiltGy += (cy - this.tiltGy) * 0.22;
   }
 
   /** @param {boolean} flag */
@@ -178,13 +195,8 @@ export class PlanetJamGame {
   /** @param {boolean} flag */
   setPaused(flag) {
     this.paused = flag;
-    if (flag) {
-      this.pointerDown = false;
-      this.isDragging = false;
-      sdk.gameplayStop();
-    } else if (this.status === 'playing' && this.active) {
-      sdk.gameplayStart();
-    }
+    if (flag) { this.pointerDown = false; this.isDragging = false; sdk.gameplayStop(); }
+    else if (this.status === 'playing' && this.active) sdk.gameplayStart();
   }
 
   getLayout() {
@@ -209,8 +221,8 @@ export class PlanetJamGame {
     const planetCx = w / 2;
     const planetCy = 4 + planetAreaH * 0.51;
     const planetR = Math.max(106, Math.min((w - padX * 2) * 0.47, planetAreaH * 0.46));
-    const total = this.config?.totalItems ?? 18;
-    const ratio = total >= 140 ? 0.106 : total >= 96 ? 0.114 : total >= 60 ? 0.126 : 0.142;
+    const total = this.config?.totalItems ?? 24;
+    const ratio = total >= 140 ? 0.106 : total >= 96 ? 0.114 : total >= 60 ? 0.126 : 0.14;
     const itemR = Math.max(14, Math.min(24, planetR * ratio));
 
     return {
@@ -289,6 +301,7 @@ export class PlanetJamGame {
     this.skillAnim = null;
 
     this.angle = 0; this.spinVel = gen.config.spinSpeed;
+    this.tiltGx = 0; this.tiltGy = 0;
     this.pointerDown = false; this.isDragging = false;
     this.status = 'playing'; this.paused = false; this.active = true; this.busyAd = false;
     this.timeLeft = gen.config.timeLimit; this.elapsedSeconds = 0; this.lastHudSec = -1;
@@ -301,8 +314,8 @@ export class PlanetJamGame {
     if (gen.config.introModal) {
       this.setPaused(true);
       this.callbacks.onIntro?.(gen.config.introModal);
-    } else if (gen.config.tipText) {
-      this.callbacks.onBanner?.(gen.config.tipText);
+    } else if (gen.config.tipKey) {
+      this.callbacks.onBanner?.(t(gen.config.tipKey));
       sdk.gameplayStart();
     } else {
       sdk.gameplayStart();
@@ -318,7 +331,7 @@ export class PlanetJamGame {
     return {
       level: this.level,
       targetPlanetId: this.config?.targetPlanetId ?? 'earth',
-      sectorName: this.config?.sectorName ?? '迷雾星云',
+      sectorKey: this.config?.sectorKey ?? 'nebula',
       isBoss: Boolean(this.config?.isBoss),
       aliveItems: this.getAliveCount(),
       totalItems: this.config?.totalItems ?? this.items.length,
@@ -333,18 +346,18 @@ export class PlanetJamGame {
     };
   }
 
-  emitHud() {
-    this.callbacks.onHudChange?.(this.getHud());
-  }
+  emitHud() { this.callbacks.onHudChange?.(this.getHud()); }
 
   /** @param {PlanetItem} target */
   isCoveredByUpperItem(target) {
     const tPos = this.getItemWorldPos(target);
-    const minDist = this.getLayout().itemR * 0.94;
+    const baseR = this.getLayout().itemR;
+    const tSz = target.sizeMult || 1;
     for (const other of this.items) {
       if (!other.alive || other.uid === target.uid) continue;
       if (other.layer <= target.layer) continue;
       const oPos = this.getItemWorldPos(other);
+      const minDist = baseR * (tSz + (other.sizeMult || 1)) * 0.46;
       if (Math.hypot(oPos.x - tPos.x, oPos.y - tPos.y) < minDist) return true;
     }
     return false;
@@ -389,7 +402,7 @@ export class PlanetJamGame {
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
       this.angle += d;
-      this.spinVel = Math.max(-6, Math.min(6, d * 20));
+      this.spinVel = Math.max(-5, Math.min(5, d * 18));
       applyDragSwirl(this.items, d, this.activeMinLayer);
       this.lastAngle = a;
     }
@@ -406,27 +419,27 @@ export class PlanetJamGame {
 
   /** @param {PlanetItem} it */
   canGrabSingle(it) {
-    if (it.layer < this.activeMinLayer) return { ok: false, reason: '先抓走上面一层物品，解锁底层！' };
-    if (this.isCoveredByFog(it)) return { ok: false, reason: '被星云迷雾遮住了！合成 3 座大山砸碎它' };
-    if (it.mystery) return { ok: false, reason: '星尘盲盒！晃动手机/按空格 2 下震开，或用电磁脉冲' };
-    if (it.frozen) return { ok: false, reason: '被极寒冰封了！消除震裂冰壳，或合成火球融化' };
-    if (this.isCoveredByUpperItem(it)) return { ok: false, reason: '先抓走压在上面的物品哦' };
+    if (it.layer < this.activeMinLayer) return { ok: false, reason: t('toastDeepLocked') };
+    if (this.isCoveredByFog(it)) return { ok: false, reason: t('toastFogBlock') };
+    if (it.mystery) return { ok: false, reason: t('toastBoxBlock') };
+    if (it.frozen) return { ok: false, reason: t('toastIceBlock') };
+    if (this.isCoveredByUpperItem(it)) return { ok: false, reason: t('toastCoverBlock') };
     return { ok: true, reason: '' };
   }
 
   /** @param {number} x @param {number} y */
   tryTapItem(x, y) {
-    const hitR = this.getLayout().itemR * 1.18;
-    const candidates = this.items.filter((it) => it.alive).sort((a, b) => (b.layer - a.layer) || (b.uid - a.uid));
+    const baseR = this.getLayout().itemR;
+    const candidates = this.items
+      .filter((it) => it.alive && it.layer >= this.activeMinLayer - 1)
+      .sort((a, b) => (b.layer - a.layer) || (b.uid - a.uid));
     for (const it of candidates) {
       const pos = this.getItemWorldPos(it);
-      if (Math.hypot(x - pos.x, y - pos.y) > hitR * it.scale) continue;
+      const hitR = baseR * (it.sizeMult || 1) * 1.15 * it.scale;
+      if (Math.hypot(x - pos.x, y - pos.y) > hitR) continue;
       const check = this.canGrabSingle(it);
       if (!check.ok) {
-        it.shakeTime = 0.25;
-        audio.playBlocked();
-        this.callbacks.onToast?.(check.reason);
-        return;
+        it.shakeTime = 0.25; audio.playBlocked(); this.callbacks.onToast?.(check.reason); return;
       }
 
       if (it.pairId > 0) {
@@ -434,23 +447,18 @@ export class PlanetJamGame {
         if (partner) {
           if (this.tray.length + 2 > TRAY_CAPACITY) {
             it.shakeTime = 0.25; partner.shakeTime = 0.25;
-            audio.playBlocked();
-            this.callbacks.onToast?.('锁链物品需同时抓 2 个，抓取槽至少留 2 个空位！');
-            return;
+            audio.playBlocked(); this.callbacks.onToast?.(t('toastChainFull')); return;
           }
           const pCheck = this.canGrabSingle(partner);
           if (!pCheck.ok) {
             it.shakeTime = 0.25; partner.shakeTime = 0.25;
-            audio.playBlocked();
-            this.callbacks.onToast?.('引力锁链绑定！另一端也要露出来才能一起抓起');
-            return;
+            audio.playBlocked(); this.callbacks.onToast?.(t('toastChainBlock')); return;
           }
           it.pairId = 0; partner.pairId = 0;
-          audio.playChainGrab();
+          audio.playChainGrab(); vibrate(12);
           const pPos = this.getItemWorldPos(partner);
           this.spawnBurst((pos.x + pPos.x) / 2, (pos.y + pPos.y) / 2, '#ff9ef0', 18, 150);
-          this.grabItemToTray(it);
-          this.grabItemToTray(partner);
+          this.grabItemToTray(it); this.grabItemToTray(partner);
           return;
         }
       }
@@ -462,9 +470,7 @@ export class PlanetJamGame {
 
   /** @param {PlanetItem} item */
   grabItemToTray(item) {
-    if (this.tray.length >= TRAY_CAPACITY) {
-      item.shakeTime = 0.25; audio.playBlocked(); return;
-    }
+    if (this.tray.length >= TRAY_CAPACITY) { item.shakeTime = 0.25; audio.playBlocked(); return; }
     const layout = this.getLayout();
     const src = this.getItemWorldPos(item);
     item.alive = false;
@@ -476,7 +482,7 @@ export class PlanetJamGame {
     this.tray.splice(insertIdx, 0, { uid: item.uid, itemId: item.itemId });
     const dst = layout.trayRects[insertIdx];
 
-    audio.playGrab();
+    audio.playGrab(); vibrate(8);
     this.flights.push({
       uid: item.uid, itemId: item.itemId,
       startX: src.x, startY: src.y, endX: dst.cx, endY: dst.cy,
@@ -506,18 +512,18 @@ export class PlanetJamGame {
       for (let k = remove.length - 1; k >= 0; k--) this.tray.splice(remove[k], 1);
 
       const def = ITEM_MAP[itemId];
+      const itemName = pickText(def.name, def.enName);
       this.combo++;
       if (this.combo > this.maxCombo) this.maxCombo = this.combo;
       this.comboDecay = 3.2;
-      audio.playMatch(this.combo);
+      audio.playMatch(this.combo); vibrate(14);
       this.spawnBurst(cx, cy, def.bgTop, 18, 150);
       this.floatingTexts.push({
         x: cx, y: cy - 26,
-        text: this.combo >= 2 ? `${def.name}消除 ×${this.combo}!` : `${def.name}消除!`,
+        text: this.combo >= 2 ? t('floatMatch', { name: itemName, combo: this.combo }) : t('floatMatchOne', { name: itemName }),
         color: '#ffe066', life: 0, maxLife: 0.95,
       });
 
-      // 每次消除自动震裂 1 块活跃冰封（防止卡死）
       const frozenOne = this.items.find((it) => it.alive && it.frozen && it.layer >= this.activeMinLayer)
         ?? this.items.find((it) => it.alive && it.frozen);
       if (frozenOne) {
@@ -529,16 +535,13 @@ export class PlanetJamGame {
 
       if (def.skill) {
         this.skillCounts[def.skill] = (this.skillCounts[def.skill] || 0) + 1;
-        this.callbacks.onBanner?.(`✨ 已合成 ${def.name}（×${this.skillCounts[def.skill]}）！点下方技能栏释放`);
+        this.callbacks.onBanner?.(t('bannerSkillGot', { name: itemName, cnt: this.skillCounts[def.skill] }));
       }
       matchedAny = true;
       break;
     }
 
-    if (matchedAny) {
-      this.emitHud();
-      if (this.getAliveCount() > 0) this.matchCheckTimer = 0.08;
-    }
+    if (matchedAny) { this.emitHud(); if (this.getAliveCount() > 0) this.matchCheckTimer = 0.08; }
     this.checkWinOrFull();
   }
 
@@ -549,17 +552,15 @@ export class PlanetJamGame {
       const p = this.getLayout().planet;
       this.spawnBurst(p.cx, p.cy, '#ffe066', 36, 220);
       this.spawnBurst(p.cx, p.cy, '#58e2ff', 28, 190);
-      audio.playWin(); sdk.happytime(); sdk.gameplayStop();
+      audio.playWin(); vibrate(30); sdk.happytime(); sdk.gameplayStop();
       const hud = this.getHud();
-      this.callbacks.onHudChange?.(hud);
-      this.callbacks.onWin?.(hud);
+      this.callbacks.onHudChange?.(hud); this.callbacks.onWin?.(hud);
       return;
     }
     if (this.tray.length >= TRAY_CAPACITY) {
       this.status = 'fail_full'; audio.playFail(); sdk.gameplayStop();
       const hud = this.getHud();
-      this.callbacks.onHudChange?.(hud);
-      this.callbacks.onFail?.(hud);
+      this.callbacks.onHudChange?.(hud); this.callbacks.onFail?.(hud);
     }
   }
 
@@ -569,10 +570,12 @@ export class PlanetJamGame {
     const count = this.skillCounts[kind] || 0;
     if (count <= 0) {
       audio.playBlocked();
-      this.callbacks.onToast?.(`先在星球上集齐 3 个${ITEM_MAP[kind].name}即可合成！`);
+      const def = ITEM_MAP[kind];
+      this.callbacks.onToast?.(t('toastNeedSkill', { name: pickText(def.name, def.enName) }));
       return;
     }
     this.skillCounts[kind] = count - 1;
+    vibrate(20);
     executeSkillEffect(this, kind);
     this.emitHud();
   }
@@ -582,47 +585,44 @@ export class PlanetJamGame {
     if (!this.active || this.paused || this.status !== 'playing' || this.busyAd) return;
     const revealed = applyActiveShake(this.items, ax, ay, strength, this.activeMinLayer);
     if (revealed.length > 0) {
-      audio.playBolt();
+      audio.playBolt(); vibrate(18);
       for (const it of revealed) {
         const pos = this.getItemWorldPos(it);
         this.spawnBurst(pos.x, pos.y, '#c89eff', 14, 140);
       }
-      this.callbacks.onToast?.(`震开了 ${revealed.length} 个星尘盲盒！`);
+      this.callbacks.onToast?.(t('toastBoxPop', { n: revealed.length }));
     }
     this.shakeMag = Math.max(this.shakeMag, Math.min(4.2, strength * 2.0));
-    if (this.rattleCooldown <= 0) {
-      audio.playRattle();
-      this.rattleCooldown = 0.28;
-    }
+    if (this.rattleCooldown <= 0) { audio.playRattle(); this.rattleCooldown = 0.28; }
   }
 
   async useShake() {
-    if (this.boosterUsed.shake) { this.callbacks.onToast?.('本关摇散已用完'); return false; }
+    if (this.boosterUsed.shake) { this.callbacks.onToast?.(t('toastShakeUsed')); return false; }
     if (this.status !== 'playing' || this.busyAd) return false;
     this.busyAd = true;
-    const ok = await sdk.requestAd('rewarded', '摇散活跃层物品');
+    const ok = await sdk.requestAd('rewarded', t('shakeName'));
     this.busyAd = false;
     if (!ok) return false;
     this.boosterUsed.shake = true; this.shakeMag = 8; audio.playShake();
     const alive = this.items.filter((it) => it.alive && it.layer >= this.activeMinLayer);
     alive.forEach((it, i) => {
       const a = i * 2.39996 + Math.random() * 0.6;
-      const r = Math.min(0.76, 0.16 + Math.sqrt((i + 0.5) / Math.max(1, alive.length)) * 0.58);
+      const r = Math.min(0.75, 0.16 + Math.sqrt((i + 0.5) / Math.max(1, alive.length)) * 0.58);
       it.x = Math.cos(a) * r; it.y = Math.sin(a) * r;
       it.vx = (Math.random() - 0.5) * 1.2; it.vy = -0.35 + (Math.random() - 0.5) * 0.8;
       if (it.mystery) { it.mystery = false; it.shakeHits = 2; }
     });
-    this.callbacks.onToast?.('已打散活跃层并震开盲盒！');
+    this.callbacks.onToast?.(t('toastShakeDone'));
     this.emitHud(); return true;
   }
 
   async useUndo() {
-    if (this.boosterUsed.undo) { this.callbacks.onToast?.('本关撤回已用完'); return false; }
+    if (this.boosterUsed.undo) { this.callbacks.onToast?.(t('toastUndoUsed')); return false; }
     if (this.status !== 'playing' || this.busyAd || this.tray.length === 0 || this.flights.length > 0) {
-      this.callbacks.onToast?.('当前没有可撤回的物品'); return false;
+      this.callbacks.onToast?.(t('toastUndoNone')); return false;
     }
     this.busyAd = true;
-    const ok = await sdk.requestAd('rewarded', '撤回上一步');
+    const ok = await sdk.requestAd('rewarded', t('undoName'));
     this.busyAd = false;
     if (!ok) return false;
     this.boosterUsed.undo = true;
@@ -634,14 +634,14 @@ export class PlanetJamGame {
         target.layer = Math.max(this.activeMinLayer, ...this.items.filter((x) => x.alive).map((x) => x.layer));
       }
     }
-    audio.playTap(); this.callbacks.onToast?.('已将 1 件物品弹回星球');
+    audio.playTap(); this.callbacks.onToast?.(t('toastUndoDone'));
     this.emitHud(); return true;
   }
 
   async reviveClearThree() {
     if (this.boosterUsed.reviveTray || this.busyAd) return false;
     this.busyAd = true;
-    const ok = await sdk.requestAd('rewarded', '退回 3 件物品复活');
+    const ok = await sdk.requestAd('rewarded', t('reviveTray'));
     this.busyAd = false;
     if (!ok) return false;
     this.boosterUsed.reviveTray = true;
@@ -659,19 +659,19 @@ export class PlanetJamGame {
       moved++;
     }
     this.status = 'playing'; audio.playShake(); sdk.gameplayStart();
-    this.callbacks.onToast?.(`已退回 ${moved} 件物品，继续冲刺！`);
+    this.callbacks.onToast?.(t('toastReviveTray', { n: moved }));
     this.emitHud(); return true;
   }
 
   async reviveAddTime() {
     if (this.boosterUsed.reviveTime || this.busyAd) return false;
     this.busyAd = true;
-    const ok = await sdk.requestAd('rewarded', '加时 30 秒复活');
+    const ok = await sdk.requestAd('rewarded', t('reviveTime'));
     this.busyAd = false;
     if (!ok) return false;
     this.boosterUsed.reviveTime = true; this.timeLeft = 30;
     this.status = 'playing'; audio.playTimeBonus(); sdk.gameplayStart();
-    this.callbacks.onToast?.('已续命 +30 秒，加油！');
+    this.callbacks.onToast?.(t('toastReviveTime'));
     this.emitHud(); return true;
   }
 
@@ -720,20 +720,20 @@ export class PlanetJamGame {
             inactive.active = true;
             const a = Math.random() * Math.PI * 2;
             inactive.lx = Math.cos(a) * 0.36; inactive.ly = Math.sin(a) * 0.36;
-            this.callbacks.onBanner?.('✨ 边缘又飘来了一团星云迷雾！');
+            this.callbacks.onBanner?.(t('bannerFogBack'));
           }
           this.fogRespawnTimer = this.config.fogRespawnSec;
         }
       }
     }
 
-    const baseSpin = this.config?.spinSpeed ?? 0.14;
+    const baseSpin = this.config?.spinSpeed ?? 0.095;
     if (!this.isDragging) {
-      this.spinVel += (baseSpin - this.spinVel) * Math.min(1, dt * 2.2);
+      this.spinVel += (baseSpin - this.spinVel) * Math.min(1, dt * 2.0);
       this.angle += this.spinVel * dt;
     }
 
-    const phys = stepTumblerPhysics(this.items, dt, this.spinVel, this.activeMinLayer);
+    const phys = stepTumblerPhysics(this.items, dt, this.spinVel, this.activeMinLayer, this.tiltGx, this.tiltGy);
     if (phys.newlyUnlockedCount > 0) audio.playTap();
     this.activeMinLayer = phys.activeMin;
 

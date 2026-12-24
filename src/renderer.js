@@ -1,23 +1,22 @@
 // @ts-check
 /**
- * 纯渲染模块（星控消消乐 · Planet Jam v4.0.0）
- * - 零游戏状态变更，仅根据快照绘制：星空、旋转 3D 星球、分层物件、引力锁链、
- *   极寒冰封壳、星尘盲盒（纯 ASCII '?' 避免 iOS 豆腐块）、纯紫星云迷雾、7格槽、技能动画与特效
+ * 纯渲染模块（星控消消乐 · Planet Jam v5.0.0）
+ * - 方案 A 视野：仅绘制活跃层 + 正下方 1 层衬底（更深层隐藏在星球内部逐批冒出）
+ * - 真实大/中/小实体比例渲染（it.sizeMult）
+ * - 盲盒 '?' 随盒自然旋转（按玩家确认不固定角度）
+ * - 全双语 Canvas 文本
  */
 
-import { ITEM_MAP, PLANET_MAP } from './planets.js?v=4.1.0';
-import { getItemSprite } from './itemSprites.js?v=4.1.0';
+import { ITEM_MAP, PLANET_MAP } from './planets.js?v=5.0.0';
+import { getItemSprite } from './itemSprites.js?v=5.0.0';
+import { t } from './i18n.js?v=5.0.0';
 
 /** @typedef {import('./planets.js').ItemId} ItemId */
 /** @typedef {import('./levelGen.js').PlanetItem} PlanetItem */
 
 /**
  * @param {CanvasRenderingContext2D} ctx
- * @param {number} x
- * @param {number} y
- * @param {number} w
- * @param {number} h
- * @param {number} r
+ * @param {number} x @param {number} y @param {number} w @param {number} h @param {number} r
  */
 function roundRectPath(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -30,9 +29,9 @@ function roundRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-/** @param {number} t */
-function easeInOutQuad(t) {
-  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+/** @param {number} tVal */
+function easeInOutQuad(tVal) {
+  return tVal < 0.5 ? 2 * tVal * tVal : 1 - Math.pow(-2 * tVal + 2, 2) / 2;
 }
 
 /** @param {CanvasRenderingContext2D} ctx @param {any} game */
@@ -42,7 +41,6 @@ export function renderFrame(ctx, game) {
   if (game.shakeMag > 0.2) {
     ctx.translate((Math.random() - 0.5) * game.shakeMag * 2, (Math.random() - 0.5) * game.shakeMag * 2);
   }
-
   renderStarfield(ctx, game);
   const layout = game.getLayout();
   renderPlanetStage(ctx, game, layout);
@@ -51,7 +49,6 @@ export function renderFrame(ctx, game) {
   renderFlights(ctx, game, layout);
   renderSkillAnim(ctx, game);
   renderFloatingTexts(ctx, game);
-
   ctx.restore();
 }
 
@@ -68,21 +65,12 @@ function renderStarfield(ctx, game) {
 }
 
 /**
- * 绘制单个 3D 立体手办小物件 + 冰封 / 盲盒覆盖壳
- * @param {CanvasRenderingContext2D} ctx
- * @param {any} game
- * @param {ItemId} itemId
- * @param {number} cx
- * @param {number} cy
- * @param {number} r
- * @param {number} rot
- * @param {boolean} dimmed
- * @param {boolean} frozen
- * @param {boolean} mystery
- * @param {number} shakeHits
- * @param {boolean} lockedDeep
+ * @param {CanvasRenderingContext2D} ctx @param {any} game @param {ItemId} itemId
+ * @param {number} cx @param {number} cy @param {number} r @param {number} rot
+ * @param {boolean} dimmed @param {boolean} frozen @param {boolean} mystery
+ * @param {number} shakeHits @param {boolean} previewLayer
  */
-function drawItemToken(ctx, game, itemId, cx, cy, r, rot, dimmed, frozen = false, mystery = false, shakeHits = 0, lockedDeep = false) {
+function drawItemToken(ctx, game, itemId, cx, cy, r, rot, dimmed, frozen = false, mystery = false, shakeHits = 0, previewLayer = false) {
   const img = game.getItemImg(itemId);
   const hasImg = img.complete && img.naturalWidth > 0;
   const isSkill = Boolean(ITEM_MAP[itemId]?.skill);
@@ -91,7 +79,7 @@ function drawItemToken(ctx, game, itemId, cx, cy, r, rot, dimmed, frozen = false
   ctx.save();
   ctx.translate(cx, cy);
 
-  if (!dimmed && !mystery && isSkill) {
+  if (!previewLayer && !dimmed && !mystery && isSkill) {
     const pulse = 0.72 + 0.28 * Math.sin(game.time * 4.5 + cx * 0.04);
     const glow = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 1.48);
     glow.addColorStop(0, `rgba(255, 224, 112, ${(0.5 * pulse).toFixed(3)})`);
@@ -102,8 +90,7 @@ function drawItemToken(ctx, game, itemId, cx, cy, r, rot, dimmed, frozen = false
     ctx.fill();
   }
 
-  // 接触阴影
-  ctx.fillStyle = lockedDeep ? 'rgba(0,0,0,0.16)' : dimmed ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.34)';
+  ctx.fillStyle = previewLayer ? 'rgba(0,0,0,0.16)' : dimmed ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.34)';
   ctx.beginPath();
   ctx.ellipse(2.2, 4.2, r * 0.88, r * 0.62, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -111,9 +98,8 @@ function drawItemToken(ctx, game, itemId, cx, cy, r, rot, dimmed, frozen = false
   ctx.rotate(rot);
 
   if (mystery) {
-    // ❓ 星尘盲盒（深紫发光胶囊 + 纯 ASCII '?'，零 Emoji 兼容隐患）
-    ctx.globalAlpha = lockedDeep ? 0.45 : dimmed ? 0.72 : 1;
-    const rad = r * 1.06;
+    ctx.globalAlpha = previewLayer ? 0.48 : dimmed ? 0.74 : 1;
+    const rad = r * 1.04;
     const mg = ctx.createRadialGradient(-rad * 0.3, -rad * 0.35, rad * 0.1, 0, 0, rad * 1.15);
     mg.addColorStop(0, '#8d5cff');
     mg.addColorStop(0.65, '#46228e');
@@ -126,7 +112,6 @@ function drawItemToken(ctx, game, itemId, cx, cy, r, rot, dimmed, frozen = false
     ctx.stroke();
 
     if (shakeHits >= 1) {
-      // 摇过 1 下出现金色裂纹提示
       ctx.strokeStyle = 'rgba(255, 232, 130, 0.92)';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
@@ -139,7 +124,7 @@ function drawItemToken(ctx, game, itemId, cx, cy, r, rot, dimmed, frozen = false
     }
 
     ctx.fillStyle = '#fff0ff';
-    ctx.font = `900 ${Math.round(r * 1.28)}px system-ui, -apple-system, sans-serif`;
+    ctx.font = `900 ${Math.round(r * 1.24)}px system-ui, -apple-system, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(190, 120, 255, 0.9)';
@@ -149,20 +134,15 @@ function drawItemToken(ctx, game, itemId, cx, cy, r, rot, dimmed, frozen = false
     return;
   }
 
-  if (lockedDeep) ctx.globalAlpha = 0.52;
-  else if (dimmed) ctx.globalAlpha = 0.64;
+  if (previewLayer) ctx.globalAlpha = 0.46;
+  else if (dimmed) ctx.globalAlpha = 0.68;
 
-  if (hasImg) {
-    ctx.drawImage(img, -sz / 2, -sz / 2, sz, sz);
-  } else {
-    const sprite = getItemSprite(itemId);
-    ctx.drawImage(sprite, -sz / 2, -sz / 2, sz, sz);
-  }
+  if (hasImg) ctx.drawImage(img, -sz / 2, -sz / 2, sz, sz);
+  else ctx.drawImage(getItemSprite(itemId), -sz / 2, -sz / 2, sz, sz);
 
   if (frozen) {
-    // 🧊 半透明冰封晶壳（依然看得出里面是什么！）
-    ctx.globalAlpha = lockedDeep ? 0.5 : 0.92;
-    const ir = r * 1.12;
+    ctx.globalAlpha = previewLayer ? 0.45 : 0.92;
+    const ir = r * 1.1;
     const ig = ctx.createLinearGradient(-ir, -ir, ir, ir);
     ig.addColorStop(0, 'rgba(220, 248, 255, 0.72)');
     ig.addColorStop(0.5, 'rgba(110, 212, 255, 0.42)');
@@ -173,10 +153,8 @@ function drawItemToken(ctx, game, itemId, cx, cy, r, rot, dimmed, frozen = false
     ctx.strokeStyle = 'rgba(235, 252, 255, 0.92)';
     ctx.lineWidth = 2;
     ctx.stroke();
-
-    // 对角高光棱面
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.1;
     ctx.beginPath();
     ctx.moveTo(-ir * 0.55, -ir * 0.12);
     ctx.lineTo(-ir * 0.08, -ir * 0.6);
@@ -184,7 +162,6 @@ function drawItemToken(ctx, game, itemId, cx, cy, r, rot, dimmed, frozen = false
     ctx.lineTo(ir * 0.32, -ir * 0.42);
     ctx.stroke();
   }
-
   ctx.restore();
 }
 
@@ -194,7 +171,6 @@ function renderPlanetStage(ctx, game, layout) {
   const pid = game.config?.targetPlanetId ?? 'earth';
   const pDef = PLANET_MAP[pid];
 
-  // 1. 大气辉光
   const halo = ctx.createRadialGradient(p.cx, p.cy, p.r * 0.65, p.cx, p.cy, p.r * 1.24);
   halo.addColorStop(0, pDef.glow);
   halo.addColorStop(1, 'rgba(0,0,0,0)');
@@ -203,7 +179,6 @@ function renderPlanetStage(ctx, game, layout) {
   ctx.arc(p.cx, p.cy, p.r * 1.24, 0, Math.PI * 2);
   ctx.fill();
 
-  // 2. 旋转 3D 实景星球底图
   const img = game.getPlanetImg(pid);
   ctx.save();
   ctx.beginPath();
@@ -220,7 +195,6 @@ function renderPlanetStage(ctx, game, layout) {
   }
   ctx.restore();
 
-  // 球碗景深暗边
   const rimShade = ctx.createRadialGradient(p.cx, p.cy, p.r * 0.68, p.cx, p.cy, p.r);
   rimShade.addColorStop(0, 'rgba(0,0,0,0)');
   rimShade.addColorStop(1, 'rgba(4, 8, 28, 0.44)');
@@ -235,14 +209,15 @@ function renderPlanetStage(ctx, game, layout) {
   ctx.arc(p.cx, p.cy, p.r, 0, Math.PI * 2);
   ctx.stroke();
 
-  // 3. 按 layer 由低到高渲染散落物品（底层锁死压暗，活跃层鲜亮滚动）
+  // 方案 A：仅渲染活跃层 + 正下方 1 层衬底（更深层隐藏待逐批冒出！）
   /** @type {PlanetItem[]} */
-  const sorted = game.items.filter((/** @type {PlanetItem} */ it) => it.alive).sort((/** @type {PlanetItem} */ a, /** @type {PlanetItem} */ b) => (a.layer - b.layer) || (a.uid - b.uid));
+  const visible = game.items
+    .filter((/** @type {PlanetItem} */ it) => it.alive && it.layer >= game.activeMinLayer - 1)
+    .sort((/** @type {PlanetItem} */ a, /** @type {PlanetItem} */ b) => (a.layer - b.layer) || (a.uid - b.uid));
 
-  // 3a. 绘制 ⛓️ 引力双子锁链连线（先画线再压上物品更立体）
   /** @type {Map<number, PlanetItem[]>} */
   const pairGroups = new Map();
-  for (const it of sorted) {
+  for (const it of visible) {
     if (it.pairId > 0) {
       const arr = pairGroups.get(it.pairId) ?? [];
       arr.push(it);
@@ -266,7 +241,6 @@ function renderPlanetStage(ctx, game, layout) {
     ctx.lineWidth = 1.6;
     ctx.stroke();
     ctx.setLineDash([]);
-
     const mx = (aPos.x + bPos.x) / 2;
     const my = (aPos.y + bPos.y) / 2;
     ctx.fillStyle = '#3a1458';
@@ -283,30 +257,21 @@ function renderPlanetStage(ctx, game, layout) {
     ctx.restore();
   }
 
-  for (const it of sorted) {
+  for (const it of visible) {
     const pos = game.getItemWorldPos(it);
     const shakeX = it.shakeTime > 0 ? Math.sin(it.shakeTime * 55) * 4.5 : 0;
-    const lockedDeep = it.layer < game.activeMinLayer;
-    const covered = !lockedDeep && game.isCoveredByUpperItem(it);
-    const popScale = it.unlockPop > 0 ? 1 + Math.sin(it.unlockPop * Math.PI) * 0.16 : 1;
-    const depthScale = lockedDeep ? 0.9 : 1;
+    const previewLayer = it.layer < game.activeMinLayer;
+    const covered = !previewLayer && game.isCoveredByUpperItem(it);
+    const popScale = it.unlockPop > 0 ? 1 + Math.sin(it.unlockPop * Math.PI) * 0.2 : 1;
+    const depthScale = previewLayer ? 0.88 : 1;
+    const sizeMult = it.sizeMult || 1;
     drawItemToken(
-      ctx,
-      game,
-      it.itemId,
-      pos.x + shakeX,
-      pos.y,
-      layout.itemR * it.scale * depthScale * popScale,
-      it.rot,
-      covered,
-      it.frozen,
-      it.mystery,
-      it.shakeHits,
-      lockedDeep
+      ctx, game, it.itemId, pos.x + shakeX, pos.y,
+      layout.itemR * sizeMult * it.scale * depthScale * popScale,
+      it.rot, covered, it.frozen, it.mystery, it.shakeHits, previewLayer
     );
   }
 
-  // 4. 纯多层紫色星云迷雾（零 Emoji，零白框）
   for (const fog of game.fogs) {
     if (!fog.active) continue;
     const fp = game.getFogWorldPos(fog);
@@ -344,13 +309,13 @@ function renderPlanetStage(ctx, game, layout) {
       ctx.fill();
     }
 
-    ctx.fillStyle = 'rgba(245, 234, 255, 0.86)';
+    ctx.fillStyle = 'rgba(245, 234, 255, 0.88)';
     ctx.font = '700 12px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(24, 10, 56, 0.8)';
     ctx.shadowBlur = 5;
-    ctx.fillText('星云迷雾', fp.x, fp.y);
+    ctx.fillText(t('fogLabel'), fp.x, fp.y);
     ctx.restore();
   }
 }
@@ -362,14 +327,16 @@ function renderTray(ctx, game, layout) {
   roundRectPath(ctx, tp.x, tp.y, tp.w, tp.h, 16);
   ctx.fillStyle = 'rgba(14, 20, 48, 0.82)';
   ctx.fill();
-  ctx.strokeStyle = game.tray.length >= 6 ? 'rgba(255, 108, 132, 0.72)' : 'rgba(130, 190, 255, 0.28)';
-  ctx.lineWidth = game.tray.length >= 6 ? 2 : 1.2;
+  const warn = game.tray.length >= 6;
+  const pulse = warn ? 0.55 + 0.45 * Math.sin(game.time * 9) : 0;
+  ctx.strokeStyle = warn ? `rgba(255, 92, 122, ${(0.55 + 0.45 * pulse).toFixed(3)})` : 'rgba(130, 190, 255, 0.28)';
+  ctx.lineWidth = warn ? 2.4 : 1.2;
   ctx.stroke();
 
-  ctx.fillStyle = 'rgba(192, 220, 255, 0.72)';
+  ctx.fillStyle = warn ? 'rgba(255, 190, 200, 0.92)' : 'rgba(192, 220, 255, 0.72)';
   ctx.font = '600 9.5px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText(`抓取槽 (${game.tray.length}/${game.trayCapacity}) · 3 个相同自动合成`, tp.x + 12, tp.y + 12);
+  ctx.fillText(t('trayHeader', { cur: game.tray.length, cap: game.trayCapacity }), tp.x + 12, tp.y + 12);
   ctx.restore();
 
   for (let i = 0; i < game.trayCapacity; i++) {
@@ -396,7 +363,7 @@ function renderFlights(ctx, game, layout) {
     const p = easeInOutQuad(Math.min(1, f.progress));
     const x = f.startX + (f.endX - f.startX) * p;
     const y = f.startY + (f.endY - f.startY) * p - Math.sin(p * Math.PI) * 34;
-    drawItemToken(ctx, game, f.itemId, x, y, layout.itemR * 1.05, 0, false);
+    drawItemToken(ctx, game, f.itemId, x, y, layout.itemR * 1.02, 0, false);
   }
 }
 

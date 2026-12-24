@@ -1,16 +1,12 @@
 // @ts-check
 /**
- * 5 大主动技能执行器（星控消消乐 · Planet Jam v4.1.0）
- * - mountain：从天而降震碎全部星云迷雾，并抖松活跃层
- * - fireball：烈焰席卷星球，融化所有极寒冰封外壳
- * - bolt：电磁脉冲震开全部星尘盲盒 + 斩断全场引力双子锁链
- * - hourglass：倒计时 +30 秒
- * - rocket：自动清除 1 组 3 个相同物品（优先凑齐槽内）
+ * 5 大主动技能执行器（星控消消乐 · Planet Jam v5.0.0 — 全双语）
  */
 
-import * as audio from './audio.js?v=4.1.0';
-import { ITEM_MAP } from './planets.js?v=4.1.0';
-import { applyActiveShake } from './physics.js?v=4.1.0';
+import * as audio from './audio.js?v=5.0.0';
+import { ITEM_MAP } from './planets.js?v=5.0.0';
+import { applyActiveShake } from './physics.js?v=5.0.0';
+import { pickText, t } from './i18n.js?v=5.0.0';
 
 /** @typedef {import('./planets.js').ItemId} ItemId */
 /** @typedef {import('./planets.js').SkillKind} SkillKind */
@@ -36,20 +32,15 @@ export function executeSkillEffect(game, skill) {
         cleared++;
       }
     }
-    if (game.config && game.config.fogCount > 0) {
-      game.fogRespawnTimer = game.config.fogRespawnSec;
-    }
+    if (game.config && game.config.fogCount > 0) game.fogRespawnTimer = game.config.fogRespawnSec;
     applyActiveShake(game.items, (Math.random() - 0.5) * 4, -2.5, 1.5, game.activeMinLayer);
     game.shockwaves.push({ x: p.cx, y: p.cy, r: 16, maxR: p.r * 1.15, color: '#ffe066', life: 0, maxLife: 0.55 });
     game.floatingTexts.push({
-      x: p.cx,
-      y: p.cy - 20,
-      text: cleared > 0 ? `震碎 ${cleared} 团星云迷雾！` : '大山震松活跃层！',
-      color: '#ffe899',
-      life: 0,
-      maxLife: 1.35,
+      x: p.cx, y: p.cy - 20,
+      text: cleared > 0 ? t('floatFogClear', { n: cleared }) : t('floatFogJolt'),
+      color: '#ffe899', life: 0, maxLife: 1.35,
     });
-    game.callbacks.onBanner?.(cleared > 0 ? '⛰️ 迷雾已被大山震碎！' : '⛰️ 大山冲击抖松了活跃层物品！');
+    game.callbacks.onBanner?.(cleared > 0 ? t('bannerFogSmash') : t('bannerFogJolt'));
     return;
   }
 
@@ -69,14 +60,11 @@ export function executeSkillEffect(game, skill) {
     }
     game.shockwaves.push({ x: p.cx, y: p.cy, r: 14, maxR: p.r * 1.12, color: '#ff8a38', life: 0, maxLife: 0.5 });
     game.floatingTexts.push({
-      x: p.cx,
-      y: p.cy - 20,
-      text: melted > 0 ? `融化 ${melted} 处极寒冰封！` : '烈焰席卷星球！',
-      color: '#ffc670',
-      life: 0,
-      maxLife: 1.35,
+      x: p.cx, y: p.cy - 20,
+      text: melted > 0 ? t('floatIceMelt', { n: melted }) : t('floatIceNone'),
+      color: '#ffc670', life: 0, maxLife: 1.35,
     });
-    game.callbacks.onBanner?.(melted > 0 ? `🔥 太阳火球融化了 ${melted} 处冰封！` : '🔥 太阳火球已激活（当前无冰封物品）');
+    game.callbacks.onBanner?.(melted > 0 ? t('bannerIceMelt', { n: melted }) : t('bannerIceNone'));
     return;
   }
 
@@ -97,10 +85,7 @@ export function executeSkillEffect(game, skill) {
         revealed++;
       }
       if (it.pairId > 0) {
-        if (!seenPairs.has(it.pairId)) {
-          seenPairs.add(it.pairId);
-          cutPairs++;
-        }
+        if (!seenPairs.has(it.pairId)) { seenPairs.add(it.pairId); cutPairs++; }
         it.pairId = 0;
         const pos = game.getItemWorldPos(it);
         game.spawnBurst(pos.x, pos.y, '#d088ff', 10, 120);
@@ -108,11 +93,11 @@ export function executeSkillEffect(game, skill) {
     }
     game.shockwaves.push({ x: p.cx, y: p.cy, r: 12, maxR: p.r * 1.15, color: '#68eeff', life: 0, maxLife: 0.45 });
     const parts = [];
-    if (revealed > 0) parts.push(`震开 ${revealed} 个盲盒`);
-    if (cutPairs > 0) parts.push(`斩断 ${cutPairs} 组锁链`);
-    const msg = parts.length > 0 ? parts.join(' + ') + '！' : '电磁脉冲释放！';
+    if (revealed > 0) parts.push(t('boltReveal', { n: revealed }));
+    if (cutPairs > 0) parts.push(t('boltCut', { n: cutPairs }));
+    const msg = parts.length > 0 ? parts.join(' + ') + '!' : t('boltEmpty');
     game.floatingTexts.push({ x: p.cx, y: p.cy - 20, text: msg, color: '#a8f6ff', life: 0, maxLife: 1.35 });
-    game.callbacks.onBanner?.(`⚡ ${msg}`);
+    game.callbacks.onBanner?.(t('bannerBoltMix', { msg }));
     return;
   }
 
@@ -121,8 +106,8 @@ export function executeSkillEffect(game, skill) {
     audio.playTimeBonus();
     game.shockwaves.push({ x: p.cx, y: p.cy, r: 12, maxR: p.r * 0.9, color: '#ffe066', life: 0, maxLife: 0.45 });
     game.spawnBurst(p.cx, p.cy, '#ffe066', 24, 175);
-    game.floatingTexts.push({ x: p.cx, y: p.cy - 30, text: '时间 +30s!', color: '#ffe066', life: 0, maxLife: 1.3 });
-    game.callbacks.onBanner?.('⏳ 时光沙漏生效：倒计时 +30 秒！');
+    game.floatingTexts.push({ x: p.cx, y: p.cy - 30, text: t('floatTimePlus'), color: '#ffe066', life: 0, maxLife: 1.3 });
+    game.callbacks.onBanner?.(t('bannerTimePlus'));
     return;
   }
 
@@ -151,13 +136,10 @@ export function executeSkillEffect(game, skill) {
     for (const it of game.items) {
       if (need <= 0) break;
       if (it.alive && it.itemId === targetId) {
-        // 若清除锁链一端，同步解绑另一端防止出现孤链
         if (it.pairId > 0) {
           const pid = it.pairId;
           it.pairId = 0;
-          for (const o of game.items) {
-            if (o.pairId === pid) o.pairId = 0;
-          }
+          for (const o of game.items) { if (o.pairId === pid) o.pairId = 0; }
         }
         it.alive = false;
         it.frozen = false;
@@ -169,7 +151,7 @@ export function executeSkillEffect(game, skill) {
     }
     const def = ITEM_MAP[targetId];
     game.shockwaves.push({ x: p.cx, y: p.cy, r: 10, maxR: p.r, color: '#58e2ff', life: 0, maxLife: 0.45 });
-    game.floatingTexts.push({ x: p.cx, y: p.cy - 20, text: `清除 3 个${def.name}!`, color: '#9beeff', life: 0, maxLife: 1.2 });
+    game.floatingTexts.push({ x: p.cx, y: p.cy - 20, text: t('floatRocket', { name: pickText(def.name, def.enName) }), color: '#9beeff', life: 0, maxLife: 1.2 });
     game.matchCheckTimer = 0.05;
     game.emitHud();
   }
